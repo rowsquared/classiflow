@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { signInWithIdentifier } from '@/lib/auth-client'
+import { authClient, signInWithIdentifier } from '@/lib/auth-client'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -21,6 +21,38 @@ export default function LoginClient({ mailEnabled, next }: Props) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  // Second step for accounts with two-factor sign-in (admins): the password
+  // was right and Better Auth now waits for a code (lib/auth.ts).
+  const [secondStep, setSecondStep] = useState(false)
+  const [useBackupCode, setUseBackupCode] = useState(false)
+  const [code, setCode] = useState('')
+
+  const handleCode = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    const value = code.trim()
+    const { error: codeError } = useBackupCode
+      ? await authClient.twoFactor.verifyBackupCode({ code: value })
+      : await authClient.twoFactor.verifyTotp({ code: value.replace(/\s/g, '') })
+    if (codeError) {
+      setLoading(false)
+      setCode('')
+      if (codeError.status === 429) {
+        setError('Too many attempts. Please wait a moment and try again.')
+      } else if (codeError.code === 'INVALID_CODE' || codeError.code === 'INVALID_BACKUP_CODE') {
+        setError('That code is not valid.')
+      } else {
+        // The challenge expired or ran out of attempts: start again.
+        setSecondStep(false)
+        setPassword('')
+        setError(codeError.message || 'Please sign in again.')
+      }
+      return
+    }
+    router.push(next)
+    router.refresh()
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -28,7 +60,7 @@ export default function LoginClient({ mailEnabled, next }: Props) {
     setLoading(true)
 
     try {
-      const { error: signInError } = await signInWithIdentifier(email, password)
+      const { data, error: signInError } = await signInWithIdentifier(email, password)
 
       if (signInError) {
         setError(
@@ -36,6 +68,12 @@ export default function LoginClient({ mailEnabled, next }: Props) {
             ? 'Too many sign-in attempts. Please wait a minute and try again.'
             : 'Invalid email or password'
         )
+        setLoading(false)
+        return
+      }
+
+      if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
+        setSecondStep(true)
         setLoading(false)
         return
       }
@@ -227,50 +265,91 @@ export default function LoginClient({ mailEnabled, next }: Props) {
             <div className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">{error}</div>
           )}
 
-          {/* Login form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                Username or email
-              </label>
-              <input
-                id="email"
-                type="text"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-                className="w-full px-4 py-3 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus:border-transparent text-gray-900"
-                placeholder=""
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                className="w-full px-4 py-3 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus:border-transparent text-gray-900"
-                placeholder=""
-              />
-            </div>
-
-            {mailEnabled && (
+          {secondStep ? (
+            <form onSubmit={handleCode} className="space-y-6">
+              <div>
+                <label htmlFor="code" className="block text-sm font-medium text-gray-700 mb-2">
+                  {useBackupCode ? 'Backup code' : 'Authentication code'}
+                </label>
+                <input
+                  id="code"
+                  type="text"
+                  inputMode={useBackupCode ? 'text' : 'numeric'}
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={e => setCode(e.target.value)}
+                  required
+                  autoFocus
+                  className="w-full px-4 py-3 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus:border-transparent text-gray-900"
+                />
+                <p className="mt-2 text-sm text-gray-600">
+                  {useBackupCode
+                    ? 'Each backup code works once.'
+                    : 'Enter the current code from your authenticator app.'}
+                </p>
+              </div>
               <p className="-mt-3 text-right text-sm">
-                <Link href="/forgot-password" className="text-indigo-700 hover:underline">
-                  Forgot password?
-                </Link>
+                <button
+                  type="button"
+                  className="text-indigo-700 hover:underline"
+                  onClick={() => {
+                    setUseBackupCode(value => !value)
+                    setCode('')
+                    setError('')
+                  }}
+                >
+                  {useBackupCode ? 'Use the authenticator app' : 'Use a backup code'}
+                </button>
               </p>
-            )}
+              <button type="submit" disabled={loading} className={buttonClass('primary', 'md', 'w-full')}>
+                {loading ? 'Checking...' : 'Verify'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div>
+                <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+                  Username or email
+                </label>
+                <input
+                  id="email"
+                  type="text"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                  className="w-full px-4 py-3 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus:border-transparent text-gray-900"
+                  placeholder=""
+                />
+              </div>
 
-            <button type="submit" disabled={loading} className={buttonClass('primary', 'md', 'w-full')}>
-              {loading ? 'Signing in...' : 'Sign in'}
-            </button>
-          </form>
+              <div>
+                <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  required
+                  className="w-full px-4 py-3 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus:border-transparent text-gray-900"
+                  placeholder=""
+                />
+              </div>
+
+              {mailEnabled && (
+                <p className="-mt-3 text-right text-sm">
+                  <Link href="/forgot-password" className="text-indigo-700 hover:underline">
+                    Forgot password?
+                  </Link>
+                </p>
+              )}
+
+              <button type="submit" disabled={loading} className={buttonClass('primary', 'md', 'w-full')}>
+                {loading ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+          )}
         </div>
 
         {/* made with love by rowsquared - bottom right */}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { ADMIN, WORKSPACE_ID } from './fixtures'
-import { seedBeforeAll } from './helpers'
+import { enterTwoFactorCode, seedBeforeAll } from './helpers'
 
 seedBeforeAll()
 
@@ -26,6 +26,7 @@ test('AI settings: approve a service, connect the workspace with a write-only to
   await page.getByLabel(/username or email/i).fill(ADMIN.username)
   await page.getByLabel(/password/i).fill(ADMIN.password)
   await page.getByRole('button', { name: /sign in|log in/i }).click()
+  await enterTwoFactorCode(page)
   await expect(page).toHaveURL(/\/queue$/)
 
   await page.goto('/ai-services')

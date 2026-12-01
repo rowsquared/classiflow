@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ADMIN, RECORDS, WORKSPACE_ID } from './fixtures'
 import { expectAccessible } from './a11y'
-import { seedBeforeAll } from './helpers'
+import { enterTwoFactorCode, seedBeforeAll } from './helpers'
 
 seedBeforeAll()
 
@@ -15,6 +15,7 @@ async function signIn(page: Page) {
   await page.getByLabel(/username or email/i).fill(ADMIN.username)
   await page.getByLabel(/password/i).fill(ADMIN.password)
   await page.getByRole('button', { name: /sign in|log in/i }).click()
+  await enterTwoFactorCode(page)
   await expect(page).toHaveURL(/\/queue/)
 }
 

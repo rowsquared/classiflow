@@ -4,7 +4,8 @@
 // TypeScript loader cannot import).
 import { connect } from '../../scripts/lib/db.ts'
 import { setPassword } from '../../lib/passwords.ts'
-import { ADMIN, RECORDS, WORKSPACE_ID, WORKSPACE_ADMIN } from './fixtures.ts'
+import { symmetricEncrypt } from 'better-auth/crypto'
+import { ADMIN, ADMIN_TOTP_SECRET, AUTH_SECRET, RECORDS, WORKSPACE_ID, WORKSPACE_ADMIN } from './fixtures.ts'
 import { fixtureDatabaseUrl } from './database.ts'
 
 const prisma = connect(fixtureDatabaseUrl())
@@ -38,6 +39,18 @@ try {
     }
   })
   await setPassword(prisma, workspaceAdmin.id, WORKSPACE_ADMIN.password)
+  // Both admins have two-factor sign-in with a known authenticator secret
+  // (helpers.ts enterTwoFactorCode), the way the setup page stores it.
+  for (const id of [admin.id, workspaceAdmin.id]) {
+    await prisma.twoFactor.create({
+      data: {
+        userId: id,
+        secret: await symmetricEncrypt({ key: AUTH_SECRET, data: ADMIN_TOTP_SECRET }),
+        backupCodes: await symmetricEncrypt({ key: AUTH_SECRET, data: JSON.stringify(['e2e-backup-1']) })
+      }
+    })
+    await prisma.user.update({ where: { id }, data: { twoFactorEnabled: true } })
+  }
   await prisma.user.create({
     data: {
       username: 'e2e-labeller',

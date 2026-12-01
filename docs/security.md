@@ -25,9 +25,24 @@ How classiflow decides who may do what. Keep this in step with `lib/api-auth.ts`
   - a **banned** user (Better Auth admin plugin, admins only) cannot sign in and
     loses their sessions;
   - a user who **must reset their password** gets 403 `PASSWORD_RESET_REQUIRED`
-    everywhere except `POST /api/auth/reset-password`.
+    everywhere except `POST /api/auth/reset-password`;
+  - an **admin without two-factor sign-in** gets 403 `TWO_FACTOR_SETUP_REQUIRED`
+    from every application API and is sent to `/two-factor` by the pages.
+- **Two-factor sign-in** (Better Auth two-factor plugin, `lib/two-factor.ts`)
+  is required for platform admins and for admins of any workspace they are an
+  active member of. After the password, Better Auth deletes the new session
+  and asks for a code from an authenticator app (TOTP) or a one-time backup
+  code; the session is created only after the code. There are no trusted
+  devices (`trustDevice` is refused), so every sign-in needs a code. A
+  challenge allows five codes in ten minutes, and ten wrong codes lock the
+  account's second step for 15 minutes. The secret and the ten backup codes are
+  encrypted with `BETTER_AUTH_SECRET`. Admins cannot switch it off; another
+  platform admin resets a lost authenticator on the Users page (which ends the
+  account's sessions), or the operator runs
+  `scripts/reset-admin-password.ts --reset-two-factor`. Setting it up and
+  creating new backup codes both require the password and are audited.
 - `proxy.ts` guards **pages** with the same database-backed session (sign-in
-  redirect, password-reset redirect) and sets the Content-Security-Policy. It
+  redirect, password-reset redirect, two-factor setup redirect) and sets the Content-Security-Policy. It
   lets every `/api` request through apart from a cross-site check, so every API
   handler starts with `requireSession()` / `requireSession('admin', …)` from
   `lib/api-auth.ts`. Public exceptions: `/api/health`, Better Auth's routes
@@ -210,13 +225,14 @@ the workflow as `single`.
 
 Paths below are relative to `/api/workspaces/[workspaceId]` unless they start
 with `/api/`. `member` = an active member of the workspace (or a platform
-admin) with a valid session who does not have to reset their password.
+admin) with a valid session who does not have to reset their password and,
+as an admin, has two-factor sign-in on.
 "In scope" = the record is visible under the table above.
 
 | Endpoint | Methods | Who |
 | --- | --- | --- |
 | `/api/health` | GET | public (DB connectivity only) |
-| `/api/auth/[...all]` | * | public (Better Auth: sign-in, sign-out, session; admin-plugin endpoints need the platform admin role) |
+| `/api/auth/[...all]` | * | public (Better Auth: sign-in, sign-out, session; admin-plugin endpoints need the platform admin role). `/two-factor/enable`, `/generate-backup-codes`: signed in, with the password; `/two-factor/verify-totp`, `/verify-backup-code`: the pending sign-in's cookie or a session. Disabling two-factor and email/SMS codes are switched off |
 | `/api/auth/reset-password` | POST | signed in, including users who must reset |
 | `/api/auth/forgot-password` | POST | public, rate limited; 404 without mail |
 | `/api/auth/set-password/check`, `/confirm` | POST | public, rate limited; needs a valid password link |
@@ -230,7 +246,7 @@ admin) with a valid session who does not have to reset their password.
 | `/api/workspaces/[workspaceId]` | DELETE | platform admin; archived workspace and exact typed name required |
 | `/api/workspaces/[workspaceId]/deletion-preview` | GET | platform admin |
 | `/api/user-directory`, `/api/user-directory/[id]`, `/api/user-directory/export` | GET | platform admin: all accounts; workspace admin: members of administered workspaces, only those workspaces' membership details |
-| `/api/users`, `/api/users/[id]` | all | platform admin (accounts: platform role, email, temporary password, ban, delete) |
+| `/api/users`, `/api/users/[id]` | all | platform admin (accounts: platform role, email, temporary password, ban, two-factor reset of another account, delete) |
 | `/api/ai-endpoints`, `/api/ai-endpoints/[id]` | GET, POST, PUT (which workspaces may use it), DELETE (retire) | platform admin |
 | `/sentences`, `/sentences/stats` | GET | member; results limited to scope |
 | `/sentences/[id]` | GET | member; record in scope |

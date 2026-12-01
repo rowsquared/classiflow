@@ -5,6 +5,7 @@ import { audit } from '@/lib/audit'
 import { withWorkspace, WorkspaceArchivedError } from '@/lib/workspace/db'
 import { touchLastSeen } from '@/lib/last-seen'
 import { logError } from '@/lib/logger'
+import { twoFactorSetupRequired } from '@/lib/two-factor'
 
 /** A person's role inside one workspace. */
 export type Role = 'admin' | 'supervisor' | 'labeller'
@@ -92,6 +93,16 @@ async function checkSession(allowPasswordReset: boolean): Promise<SessionResult>
   if (session.user.mustResetPassword && !allowPasswordReset) {
     return {
       error: NextResponse.json({ error: 'Password reset required', code: 'PASSWORD_RESET_REQUIRED' }, { status: 403 })
+    }
+  }
+  // Admins without two-factor sign-in use only its setup (Better Auth's own
+  // routes, which do not come through here) until it is on.
+  if (!allowPasswordReset && (await twoFactorSetupRequired(session.user))) {
+    return {
+      error: NextResponse.json(
+        { error: 'Two-factor sign-in setup required', code: 'TWO_FACTOR_SETUP_REQUIRED' },
+        { status: 403 }
+      )
     }
   }
   const platformRole: PlatformRole = session.user.role === 'admin' ? 'admin' : 'user'

@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { isCrossSiteMutation } from '@/lib/cross-site'
 import { logger } from '@/lib/logger'
 import { REQUEST_ID_HEADER } from '@/lib/request-id'
+import { TWO_FACTOR_SETUP_PATH, twoFactorSetupRequired } from '@/lib/two-factor'
 
 // Enforced. Scripts need this request's nonce (Next adds it to its own
 // scripts; app/layout.tsx passes it to the sidebar init script), and
@@ -73,6 +74,16 @@ export async function proxy(request: NextRequest) {
   }
   if (user?.mustResetPassword && pathname !== '/reset-password' && !isPublicPage) {
     return withId(NextResponse.redirect(new URL('/reset-password', request.url)))
+  }
+  // Admins set up two-factor sign-in before anything else (after a password reset).
+  if (
+    user?.id &&
+    !user.mustResetPassword &&
+    pathname !== TWO_FACTOR_SETUP_PATH &&
+    !isPublicPage &&
+    (await twoFactorSetupRequired(user))
+  ) {
+    return withId(NextResponse.redirect(new URL(TWO_FACTOR_SETUP_PATH, request.url)))
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')

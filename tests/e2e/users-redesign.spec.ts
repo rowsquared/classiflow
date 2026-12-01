@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ADMIN, WORKSPACE_ADMIN, WORKSPACE_ID } from './fixtures'
 import { expectAccessible } from './a11y'
-import { seedBeforeAll } from './helpers'
+import { enterTwoFactorCode, seedBeforeAll } from './helpers'
 
 seedBeforeAll()
 
@@ -10,6 +10,7 @@ async function signInPlatform(page: import('@playwright/test').Page) {
   await page.getByLabel(/username or email/i).fill(ADMIN.username)
   await page.getByLabel(/password/i).fill(ADMIN.password)
   await page.getByRole('button', { name: /sign in/i }).click()
+  await enterTwoFactorCode(page)
   await expect(page).toHaveURL(/\/(?:queue|workspaces)$/)
 }
 
@@ -77,6 +78,7 @@ test('workspace admins use the scoped editor and can invite without global accou
   await page.getByLabel(/username or email/i).fill(WORKSPACE_ADMIN.username)
   await page.getByLabel(/password/i).fill(WORKSPACE_ADMIN.password)
   await page.getByRole('button', { name: /sign in/i }).click()
+  await enterTwoFactorCode(page)
   await expect(page).toHaveURL(/\/(?:queue|workspaces)$/)
   await page
     .getByRole('navigation', { name: 'Administration' })
@@ -105,6 +107,7 @@ test('global pages scroll within the shell and workspace deletion dialog is acce
   await page.getByLabel(/username or email/i).fill(ADMIN.username)
   await page.getByLabel(/password/i).fill(ADMIN.password)
   await page.getByRole('button', { name: /sign in/i }).click()
+  await enterTwoFactorCode(page)
   await expect(page).toHaveURL(/\/(?:queue|workspaces)$/)
   await page.setViewportSize({ width: 1100, height: 420 })
   await page.goto('/users')

@@ -3,7 +3,7 @@ import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { createHash } from 'node:crypto'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { nextCookies } from 'better-auth/next-js'
-import { admin, username } from 'better-auth/plugins'
+import { admin, twoFactor, username } from 'better-auth/plugins'
 import { headers } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { USERNAME_PATTERN } from '@/lib/passwords'
@@ -11,10 +11,12 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
 import { allowRequest, clientIp } from '@/lib/rate-limit'
 import { logError } from '@/lib/logger'
 import { audit } from '@/lib/audit'
+import { TWO_FACTOR_VERIFY_PATHS } from '@/lib/two-factor'
 
 const signInPerIp = { windowSeconds: 60, max: Number(process.env.SIGN_IN_RATE_LIMIT) || 10 }
 const signInPerAccount = { windowSeconds: 900, max: Number(process.env.SIGN_IN_ACCOUNT_RATE_LIMIT) || 10 }
 const adminPlugin = admin({ defaultRole: 'user', adminRoles: ['admin'] })
+const signInPaths = new Set(['/sign-in/email', '/sign-in/username'])
 
 function signInLimited(retryAfter: number) {
   return new APIError(
@@ -58,12 +60,19 @@ export const auth = betterAuth({
       // Reading one's own session is not limited: a counter only resets after
       // a quiet window, so steady traffic from one address (an office behind
       // one IP) would eventually be refused and the app would lose its session.
-      '/get-session': false
+      '/get-session': false,
+      // The two-factor plugin's own limit (3 per 10 s per address); each
+      // challenge also allows 5 codes and an account locks after 10 failures.
+      '/two-factor/*': { window: 10, max: Number(process.env.TWO_FACTOR_RATE_LIMIT) || 3 }
     }
   },
   advanced: { ipAddress: { ipAddressHeaders: ['x-classiflow-client-ip'] } },
   hooks: {
     before: createAuthMiddleware(async ctx => {
+      // Admins give a code at every sign-in: no "trust this device".
+      if (TWO_FACTOR_VERIFY_PATHS.has(ctx.path) && ctx.body?.trustDevice) {
+        throw new APIError('BAD_REQUEST', { message: 'Trusted devices are not available' })
+      }
       const field = ctx.path === '/sign-in/email' ? 'email' : ctx.path === '/sign-in/username' ? 'username' : null
       if (!field) return
       try {
@@ -85,13 +94,53 @@ export const auth = betterAuth({
         await logError('Could not check sign-in limits', error)
         throw new APIError('SERVICE_UNAVAILABLE', { message: 'Sign-in is temporarily unavailable' })
       }
+    }),
+    after: createAuthMiddleware(async ctx => {
+      if (ctx.path !== '/two-factor/generate-backup-codes') return
+      const userId = ctx.context.session?.user.id
+      if (!userId || ctx.context.returned instanceof Error) return
+      await audit({
+        workspaceId: null,
+        actorId: userId,
+        action: 'user.backup_codes_regenerated',
+        entityType: 'user',
+        entityId: userId
+      })
     })
   },
   databaseHooks: {
     session: {
       create: {
         // Raw SQL so a sign-in does not count as an edit of the account (updatedAt).
-        after: async session => {
+        after: async (session, ctx) => {
+          const path = ctx?.path ?? ''
+          // With two-factor on, the password step's session is deleted again
+          // at once; the sign-in completes with the code (verify paths).
+          if (signInPaths.has(path)) {
+            const user = await prisma.user.findUnique({
+              where: { id: session.userId },
+              select: { twoFactorEnabled: true }
+            })
+            if (user?.twoFactorEnabled) return
+          }
+          if (TWO_FACTOR_VERIFY_PATHS.has(path)) {
+            // The first code confirms the setup and replaces the session of a
+            // signed-in admin: that is no new sign-in.
+            const setup = await prisma.twoFactor.findUnique({
+              where: { userId: session.userId },
+              select: { verified: true }
+            })
+            if (setup && !setup.verified) {
+              await audit({
+                workspaceId: null,
+                actorId: session.userId,
+                action: 'user.two_factor_enabled',
+                entityType: 'user',
+                entityId: session.userId
+              })
+              return
+            }
+          }
           await prisma.$executeRaw`UPDATE "User" SET "lastLogin" = (now() AT TIME ZONE 'UTC') WHERE id = ${session.userId}`
           await audit({
             workspaceId: null,
@@ -112,6 +161,9 @@ export const auth = betterAuth({
     }),
     // Keep the ban checks on session creation. Administration is handled by the app.
     adminPlugin,
+    // Authenticator apps (TOTP) with one-time backup codes, both encrypted
+    // with BETTER_AUTH_SECRET. Required for admins (lib/two-factor.ts).
+    twoFactor({ issuer: 'classiflow' }),
     nextCookies()
   ],
   // Account changes go through app/api/users and app/api/auth/reset-password,
@@ -125,6 +177,13 @@ export const auth = betterAuth({
     '/request-password-reset',
     '/reset-password',
     '/is-username-available',
+    // Admins cannot switch two-factor off; a platform admin resets a lost
+    // authenticator (Users) and the admin sets it up again. Codes by email or
+    // SMS are not configured.
+    '/two-factor/disable',
+    '/two-factor/get-totp-uri',
+    '/two-factor/send-otp',
+    '/two-factor/verify-otp',
     ...Object.values(adminPlugin.endpoints).map(endpoint => endpoint.path)
   ]
 })

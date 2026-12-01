@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { api, failOnCspViolations, pagePath, rows, signIn, seedBeforeAll } from './helpers'
+import { api, enterTwoFactorCode, failOnCspViolations, pagePath, rows, seedBeforeAll, signIn } from './helpers'
 import { ADMIN, RECORDS } from './fixtures'
 import { expectAccessible } from './a11y'
 
@@ -187,6 +187,7 @@ test('a signed-out colleague returns to the shared discussion after signing in',
     await colleague.getByLabel(/username or email/i).fill(ADMIN.username)
     await colleague.getByLabel(/password/i).fill(ADMIN.password)
     await colleague.getByRole('button', { name: /sign in|log in/i }).click()
+    await enterTwoFactorCode(colleague)
     await expect(colleague).toHaveURL(target.href)
     await expect(colleague.getByRole('region', { name: 'Comments', exact: true })).toBeVisible()
   } finally {

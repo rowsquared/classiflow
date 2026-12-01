@@ -23,10 +23,11 @@ Docker Compose; on a server, set the values in your platform's secret store.
 
 | Variable | Required | Default | Secret | Purpose |
 | --- | --- | --- | --- | --- |
-| `BETTER_AUTH_SECRET` | yes | none (Compose refuses to start; the server refuses Better Auth's default in production) | yes | Signs session cookies. At least 32 characters. Changing it signs everyone out |
+| `BETTER_AUTH_SECRET` | yes | none (Compose refuses to start; the server refuses Better Auth's default in production) | yes | Signs session cookies and encrypts the admins' authenticator secrets and backup codes. At least 32 characters. Changing it signs everyone out and breaks every two-factor setup: reset each admin's two-factor sign-in afterwards (DEPLOYMENT.md "Admin User") |
 | `BETTER_AUTH_URL` | yes in Compose and hosted deployments | none | no | Public HTTPS origin of the app, without a path. Better Auth trusts this origin for sign-in requests. HTTP is allowed on loopback for local testing |
 | `SIGN_IN_RATE_LIMIT` | no | `10` | no | Sign-in attempts per client IP per minute, shared by all instances |
 | `SIGN_IN_ACCOUNT_RATE_LIMIT` | no | `10` | no | Sign-in attempts per account every 15 minutes, shared by email and username sign-ins across all instances |
+| `TWO_FACTOR_RATE_LIMIT` | no | `3` | no | Two-factor requests (codes, setup) per client IP every 10 seconds. Each sign-in also allows five codes, and an account locks for 15 minutes after ten wrong codes |
 | `TRUSTED_PROXY_HOPS` | no | `1` | no | Number of trusted proxies that append to `X-Forwarded-For`. The app counts from the right. Set `0` for direct local connections |
 
 ## First admin

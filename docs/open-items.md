@@ -10,8 +10,9 @@
   and revalidation after taxonomy changes. If only managers should be able
   to change confirmed results, preserve participant confidentiality and
   historical exports when giving a part back as ordinary work.
-- [ ] **Admin MFA and single sign-on.** Design enrollment, recovery,
-  enforcement, and organization-managed sign-in.
+- [ ] **Single sign-on.** Design organization-managed sign-in (OIDC/SAML)
+  alongside the admins' two-factor sign-in, and decide whether other roles
+  should be able to opt into two-factor sign-in.
 - [ ] **Operations monitoring.** Choose a log and trace backend and assign
   ownership for alerts on elevated 5xx rates, stuck or failed AI jobs,
   failed mail, and failed backups.
@@ -66,6 +67,12 @@ for current CI status. Use the [Coolify release procedure](../COOLIFY_DEPLOYMENT
 when preparing a production release.
 
 ## Completed plans
+
+- **Two-factor sign-in for admins.** Platform and workspace admins set up an
+  authenticator app with backup codes and enter a code at every sign-in.
+  Platform admins reset a lost authenticator on the Users page; the recovery
+  script resets the last platform admin. See the
+  [security model](security.md#authentication-and-sessions).
 
 - **Send to AI.** Select every record matching a queue view, choose synced
   taxonomies, and preview which records will be sent. The app skips active

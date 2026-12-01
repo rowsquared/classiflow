@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import { expect, test } from '@playwright/test'
 import { ADMIN, WORKSPACE_ID } from './fixtures'
-import { seedBeforeAll } from './helpers'
+import { enterTwoFactorCode, seedBeforeAll } from './helpers'
 
 seedBeforeAll()
 
@@ -33,6 +33,7 @@ test('invite a new member by email; they choose a password from the link and sig
   await page.getByLabel(/username or email/i).fill(ADMIN.username)
   await page.getByLabel(/password/i).fill(ADMIN.password)
   await page.getByRole('button', { name: /sign in/i }).click()
+  await enterTwoFactorCode(page)
   await expect(page).toHaveURL(/\/(?:queue|workspaces)$/)
 
   await page.goto(`/w/${WORKSPACE_ID}/admin/team`)
@@ -86,6 +87,7 @@ test('a new person creates their account from a workspace invitation; the link t
   await page.getByLabel(/username or email/i).fill(ADMIN.username)
   await page.getByLabel(/password/i).fill(ADMIN.password)
   await page.getByRole('button', { name: /sign in/i }).click()
+  await enterTwoFactorCode(page)
   await expect(page).toHaveURL(/\/(?:queue|workspaces)$/)
 
   const email = `e2e-setup-${Date.now()}@test.local`

@@ -213,7 +213,7 @@ commented placeholders: size them from production usage.
 
 ## Admin User
 
-On every start, `scripts/init-admin.ts` creates an admin from `DEFAULT_ADMIN_USERNAME` (default `admin`), `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASSWORD` **only if the database has no admin yet**. The password must be changed at first sign-in. In production the script refuses a missing or well-known placeholder password and stops startup with an error, so set a real one before the first deploy. It never prints the password.
+On every start, `scripts/init-admin.ts` creates an admin from `DEFAULT_ADMIN_USERNAME` (default `admin`), `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASSWORD` **only if the database has no admin yet**. The password must be changed at first sign-in, and then two-factor sign-in set up: every admin (platform or workspace) scans a QR code with an authenticator app, saves ten one-time backup codes, and enters a code at every sign-in. In production the script refuses a missing or well-known placeholder password and stops startup with an error, so set a real one before the first deploy. It never prints the password.
 
 Changing `DEFAULT_ADMIN_PASSWORD` later does **not** change an existing account. To recover a lost admin password, set a temporary one from the server:
 
@@ -222,6 +222,12 @@ docker compose exec -e NEW_PASSWORD='a-temporary-password' app node scripts/rese
 ```
 
 The account must change it at next sign-in, its existing sessions are signed out, and a ban on it is lifted. Other users are reset by an admin on the Users page, or, with mail on, choose a new password themselves ("Forgot password?" on the sign-in page).
+
+An admin who lost their authenticator signs in with one of their backup codes. Without one, another platform admin uses **Reset two-factor** in that account's settings on the Users page. If no platform admin can sign in, add `--reset-two-factor` to the recovery command above; the admin sets two-factor sign-in up again after the password change:
+
+```bash
+docker compose exec -e NEW_PASSWORD='a-temporary-password' app node scripts/reset-admin-password.ts admin --reset-two-factor
+```
 
 ## Audit log
 

@@ -284,7 +284,13 @@ them only through `lib/passwords.ts`, and sign users out with
 are disabled (`disabledPaths`); users are created and changed through
 `app/api/users` and the workspace member API (`/api/workspaces/[id]/users`). The
 Better Auth admin plugin enforces bans on session creation and its HTTP
-endpoints are disabled. Usernames and emails are
+endpoints are disabled. Admins (platform admins and active workspace admins)
+must use two-factor sign-in (Better Auth two-factor plugin, TOTP plus backup
+codes, no trusted devices): `lib/two-factor.ts` decides who needs it,
+`proxy.ts` sends them to `/two-factor` and `checkSession()` refuses the APIs
+until it is on; a platform admin resets it with `resetTwoFactor` on
+`/api/users/[id]`. Test admins are created with it on (`createUser()`, the
+e2e seed with a known secret and `enterTwoFactorCode()`). Usernames and emails are
 stored in lower case.
 
 `proxy.ts` checks the session for page requests (sign-in redirect, initial

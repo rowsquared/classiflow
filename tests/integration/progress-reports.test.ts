@@ -397,6 +397,7 @@ describe('people', () => {
         name: 'Platform Person',
         role: 'admin',
         mustResetPassword: false,
+        twoFactorEnabled: true,
         sessions: { create: { token: `token-${Date.now()}`, expiresAt: new Date(Date.now() + 3600_000) } }
       }
     })

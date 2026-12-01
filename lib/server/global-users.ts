@@ -18,6 +18,7 @@ const userSelect = {
   role: true,
   banned: true,
   mustResetPassword: true,
+  twoFactorEnabled: true,
   lastLogin: true,
   createdAt: true,
   memberships: {
@@ -182,6 +183,7 @@ const directorySelect = (scope: DirectoryScope) =>
     role: true,
     banned: true,
     mustResetPassword: true,
+    twoFactorEnabled: true,
     lastLogin: true,
     invitedAt: true,
     invitationAcceptedAt: true,

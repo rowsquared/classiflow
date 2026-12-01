@@ -1,10 +1,11 @@
 import { createAuthClient } from 'better-auth/react'
-import { adminClient, inferAdditionalFields, usernameClient } from 'better-auth/client/plugins'
+import { adminClient, inferAdditionalFields, twoFactorClient, usernameClient } from 'better-auth/client/plugins'
 import type { auth } from '@/lib/auth'
 
 // Browser side of lib/auth.ts. Same origin, so no baseURL is needed.
 export const authClient = createAuthClient({
-  plugins: [usernameClient(), adminClient(), inferAdditionalFields<typeof auth>()]
+  // The sign-in page handles the second step itself (no redirect option).
+  plugins: [usernameClient(), adminClient(), twoFactorClient(), inferAdditionalFields<typeof auth>()]
 })
 
 export const { useSession, signOut, revokeOtherSessions } = authClient

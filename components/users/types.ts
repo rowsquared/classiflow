@@ -19,6 +19,7 @@ export type DirectoryUser = {
   banned: boolean | null
   lastLogin: string | null
   mustResetPassword: boolean
+  twoFactorEnabled: boolean
   invitedAt: string | null
   invitationAcceptedAt: string | null
   memberships: Membership[]

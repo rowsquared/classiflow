@@ -185,6 +185,7 @@ function Editor({
           {user.role === 'admin' && <span className={badgeClass('accent')}>Platform admin</span>}
           {user.banned && <span className={badgeClass('danger')}>Disabled</span>}
           {user.mustResetPassword && <span className={badgeClass('warn')}>Must change password</span>}
+          {user.twoFactorEnabled && <span className={badgeClass('neutral')}>Two-factor on</span>}
           <span>{user.lastLogin ? `Last sign-in ${formatRelativeTime(user.lastLogin)}` : 'Never signed in'}</span>
         </div>
       </header>
@@ -328,6 +329,29 @@ function Editor({
               >
                 Ends every open session; they have to sign in again.
               </Row>
+              {user.twoFactorEnabled && (
+                <Row
+                  title="Two-factor sign-in"
+                  action={
+                    <button
+                      className={buttonClass('secondary')}
+                      disabled={busy || isSelf}
+                      onClick={() =>
+                        void send(
+                          { resetTwoFactor: true },
+                          'Two-factor sign-in reset. They set it up again at their next sign-in.'
+                        )
+                      }
+                    >
+                      Reset two-factor
+                    </button>
+                  }
+                >
+                  For a lost authenticator: removes it and its backup codes and ends every session. Admins set it up
+                  again after signing in with their password.
+                  {selfNote}
+                </Row>
+              )}
             </div>
           )}
           {section === 'account' && (

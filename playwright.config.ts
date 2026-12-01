@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { browserDatabaseUrl } from './tests/e2e/database'
+import { AUTH_SECRET } from './tests/e2e/fixtures'
 
 // Browser journeys against a production build (`npm run build` first) and a
 // disposable database. See tests/e2e/README.md.
@@ -37,11 +38,12 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       DATABASE_URL: browserDatabaseUrl(process.env.E2E_DATABASE_URL),
-      BETTER_AUTH_SECRET: 'e2e-only-not-a-real-secret-0123456789',
+      BETTER_AUTH_SECRET: AUTH_SECRET,
       BETTER_AUTH_URL: baseURL,
       // The journeys sign in more often than a person would.
       SIGN_IN_RATE_LIMIT: '1000',
       SIGN_IN_ACCOUNT_RATE_LIMIT: '1000',
+      TWO_FACTOR_RATE_LIMIT: '1000',
       // The AI queue journey runs a Taxomind stand-in on loopback.
       AI_SOURCE_SLUG: 'ai',
       AI_CREDENTIALS_KEYS: 'e2e:MlYB0Tmfes0OCnkWHxv/4MwbwWkWUTFZAj7YUvaDDcg=',

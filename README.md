@@ -19,11 +19,13 @@ AI labeling and learning are handled by the separate Taxomind service (https://g
 
 - Multi-level taxonomies (up to 5 levels) with CSV import and custom level names
 - Fast labeling UI with search, keyboard shortcuts, flags, and comments
-- Optional AI suggestions and learning via Taxomind
-- Role-based access for admins, supervisors, and labellers
-- Progress analytics and team performance dashboards
-- Flexible workflows with assignments, skip and flag states
-- Double annotation: two people label selected records blind (and never learn that someone else did), matches confirm automatically, a supervisor resolves differences, the first label stays exportable meanwhile, and a separate analysis export reports agreement by level
+- Workspaces that keep each project's records, taxonomies, team and AI connection apart, with one account per person across workspaces
+- Role-based access for admins, supervisors, and labellers, with two-factor sign-in required for admins
+- Work distribution: split all records matching a queue filter evenly or by current workload
+- Optional AI suggestions and learning via Taxomind, sent straight from a queue filter
+- Progress dashboards for workload, activity and team performance
+- Double annotation: two people label selected records blind, matches confirm automatically, a supervisor resolves differences, and an analysis export reports agreement by level (including Fleiss' kappa)
+- CSV export of labels, AI suggestions and annotation status
 
 ## Getting started
 
@@ -58,11 +60,28 @@ All variables (required, optional, defaults, which are secret) are in
 `AI_CREDENTIALS_KEYS` and `AI_SOURCE_SLUG` and a workspace admin connects the
 workspace to an approved Taxomind service.
 
-## First Login
+## First login
 
 The first admin is created on the first start from `DEFAULT_ADMIN_USERNAME`
 (default `admin`) or `DEFAULT_ADMIN_EMAIL`, and `DEFAULT_ADMIN_PASSWORD`. You must
-choose a new password at first sign-in.
+choose a new password at first sign-in and then set up two-factor sign-in with
+an authenticator app; admins enter a code at every sign-in.
+
+## Users and workspace access
+
+Platform administrators use **Users** to create global users by email and edit
+**Workspace access** in each user's profile. A person has one account and can
+be a supervisor in one workspace and a labeller in another, with separate
+supervisors. Workspace administrators use the same directory, scoped to their
+workspaces. Removing workspace access preserves the account and its history;
+disabling the account blocks access everywhere. Workspace invitations let
+existing people sign in or new people set up their account from the emailed
+link. Deployments without mail can hand over a temporary password instead.
+
+**Workspaces** provides counts, renaming and archive/reopen controls. Platform
+administrators can permanently delete an archived workspace after a count preview
+and typed-name confirmation. Deletion preserves accounts, approved AI services
+and external Taxomind data.
 
 ## FAQs
 
@@ -98,19 +117,3 @@ MIT. See `LICENSE`.
 ## Support
 
 Open a GitHub issue for bugs or feature requests.
-
-## Users and workspace access
-
-Platform administrators use **Users** to create global users by email and edit
-**Workspace access** in each user's profile. A person has one account and can
-be a supervisor in one workspace and a labeller in another, with separate
-supervisors. Workspace administrators use the same directory, scoped to their
-workspaces. Removing workspace access preserves the account and its history;
-disabling the account blocks access everywhere. Workspace invitations let
-existing people sign in or new people set up their account from the emailed
-link. Deployments without mail can hand over a temporary password instead.
-
-**Workspaces** provides counts, renaming and archive/reopen controls. Platform
-administrators can permanently delete an archived workspace after a count preview
-and typed-name confirmation. Deletion preserves accounts, approved AI services
-and external Taxomind data.

@@ -180,13 +180,14 @@ The default admin user is **automatically created** on first deployment using th
 
 ## Post-Deployment
 
-### First Login
+### First login
 
 1. Navigate to your application URL
 2. Login with the default admin credentials:
    - **Username or Email**: Value from `DEFAULT_ADMIN_EMAIL` (or `DEFAULT_ADMIN_USERNAME` if set)
    - **Password**: Value from `DEFAULT_ADMIN_PASSWORD`
 3. **Important**: You **must** change your password immediately after first login (forced password reset)
+4. Set up two-factor sign-in: scan the QR code with an authenticator app (1Password, Aegis, Google Authenticator…) and store the ten backup codes safely. Every admin enters a code at every sign-in.
 
 **Note**: The admin user is automatically created during deployment. Check the deployment logs to confirm it was created successfully.
 

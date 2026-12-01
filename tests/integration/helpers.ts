@@ -67,6 +67,8 @@ export async function createUser(
     supervisorId?: string | null
     mustResetPassword?: boolean
     platformAdmin?: boolean
+    /** Two-factor sign-in done (default): admins without it may only set it up. */
+    twoFactorEnabled?: boolean
     workspaceId?: string
   } = {}
 ) {
@@ -84,6 +86,7 @@ export async function createUser(
       name: username,
       role: opts.platformAdmin ? 'admin' : 'user',
       mustResetPassword: opts.mustResetPassword ?? false,
+      twoFactorEnabled: opts.twoFactorEnabled ?? true,
       sessions: { create: { token: uid('token'), expiresAt: new Date(Date.now() + 3600_000) } },
       memberships: { create: { workspaceId: ws, role, supervisorMembershipId: supervisor?.id ?? null } }
     }

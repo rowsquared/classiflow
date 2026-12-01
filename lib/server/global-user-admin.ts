@@ -45,7 +45,10 @@ const updateSchema = z.object({
   newPassword: z.string().max(256).optional(),
   banned: z.boolean().optional(),
   // Sign the account out everywhere without other changes.
-  revokeSessions: z.literal(true).optional()
+  revokeSessions: z.literal(true).optional(),
+  // Lost authenticator: remove two-factor sign-in and end every session. An
+  // admin sets it up again after the next password sign-in (lib/two-factor.ts).
+  resetTwoFactor: z.literal(true).optional()
 })
 
 export async function createGlobalAccount(req: Request, actor: SessionUser) {
@@ -121,7 +124,15 @@ export async function updateGlobalAccount(req: Request, actor: SessionUser, user
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid request data', details: parsed.error.issues }, { status: 400 })
   }
-  const { name, email, platformRole, newPassword, banned, revokeSessions: signOutEverywhere } = parsed.data
+  const {
+    name,
+    email,
+    platformRole,
+    newPassword,
+    banned,
+    revokeSessions: signOutEverywhere,
+    resetTwoFactor
+  } = parsed.data
   if (newPassword) {
     const account = await prisma.user.findUnique({
       where: { id: userId },
@@ -132,6 +143,9 @@ export async function updateGlobalAccount(req: Request, actor: SessionUser, user
   }
   if (banned && userId === actor.id) {
     return NextResponse.json({ error: 'You cannot ban yourself' }, { status: 400 })
+  }
+  if (resetTwoFactor && userId === actor.id) {
+    return NextResponse.json({ error: 'Another platform admin must reset your two-factor sign-in' }, { status: 400 })
   }
 
   const result = await prisma.$transaction(async tx => {
@@ -158,7 +172,11 @@ export async function updateGlobalAccount(req: Request, actor: SessionUser, user
       }
     })
     if (newPassword) await setPassword(tx, userId, newPassword)
-    if (newPassword || banned || signOutEverywhere) await revokeSessions(tx, userId)
+    if (resetTwoFactor) {
+      await tx.twoFactor.deleteMany({ where: { userId } })
+      await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } })
+    }
+    if (newPassword || banned || signOutEverywhere || resetTwoFactor) await revokeSessions(tx, userId)
     return { status: 200 as const, from: existing.role, emailChange }
   })
   if (result.status === 404) return NextResponse.json({ error: 'User not found' }, { status: 404 })
@@ -167,6 +185,17 @@ export async function updateGlobalAccount(req: Request, actor: SessionUser, user
   }
   if (result.status === 409) return NextResponse.json({ error: result.error, field: 'email' }, { status: 400 })
   if (result.emailChange?.mailId) deliverSoon([result.emailChange.mailId])
+  if (resetTwoFactor) {
+    await audit({
+      workspaceId: null,
+      actorId: actor.id,
+      action: 'user.two_factor_reset',
+      entityType: 'user',
+      entityId: userId
+    })
+    const onlyReset = !signOutEverywhere && !name && !email && !platformRole && !newPassword && banned === undefined
+    if (onlyReset) return NextResponse.json({ ok: true })
+  }
   if (result.emailChange?.changed) {
     await audit({
       workspaceId: null,

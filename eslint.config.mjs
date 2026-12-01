@@ -46,6 +46,7 @@ const eslintConfig = [
       'lib/server/invitations.ts',
       'lib/server/member-import.ts',
       'lib/server/workspaces.ts',
+      'lib/two-factor.ts',
       'lib/user-rules.ts',
       'lib/workspace/db.ts'
     ],

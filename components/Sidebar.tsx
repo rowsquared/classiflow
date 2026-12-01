@@ -119,8 +119,8 @@ export default function Sidebar() {
     })
   }, [])
 
-  // Hide sidebar on login and reset-password pages (after all hooks)
-  if (pathname === '/login' || pathname === '/reset-password') {
+  // Hide sidebar on the sign-in, password-reset and two-factor pages (after all hooks)
+  if (pathname === '/login' || pathname === '/reset-password' || pathname === '/two-factor') {
     return null
   }
 
@@ -458,6 +458,16 @@ export default function Sidebar() {
                 >
                   Sign out other devices
                 </DropdownMenu.Item>
+                {session?.user.twoFactorEnabled && (
+                  <DropdownMenu.Item asChild>
+                    <Link
+                      href="/two-factor"
+                      className="block px-4 py-2 text-sm text-gray-700 outline-none data-[highlighted]:bg-gray-100"
+                    >
+                      Two-factor sign-in
+                    </Link>
+                  </DropdownMenu.Item>
+                )}
                 <DropdownMenu.Item asChild>
                   <Link
                     href="/workspaces"
