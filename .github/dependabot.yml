@@ -32,6 +32,10 @@ updates:
     target-branch: staging
     schedule:
       interval: weekly
+    ignore:
+      # Node majors move deliberately with .nvmrc and CI, not by a base-image bump.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -44,3 +48,8 @@ updates:
     target-branch: staging
     schedule:
       interval: weekly
+    ignore:
+      # A PostgreSQL major cannot open the previous major's data volume; upgrade
+      # by a planned dump and restore (DEPLOYMENT.md "Backups"), never a bump.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
