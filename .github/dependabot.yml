@@ -15,6 +15,9 @@ updates:
         patterns: [next, react, react-dom, eslint-config-next, "@types/react", "@types/react-dom"]
       prisma:
         patterns: [prisma, "@prisma/client", "@prisma/adapter-pg"]
+      # OpenTelemetry packages share peer ranges; split bumps fail npm ci (ERESOLVE).
+      opentelemetry:
+        patterns: ["@opentelemetry/*"]
       # One PR for other routine bumps; other majors arrive one by one.
       minor-and-patch:
         update-types: [minor, patch]
