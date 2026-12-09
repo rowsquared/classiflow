@@ -366,8 +366,18 @@ export default function TaxonomyBrowser({
                       {label.source === 'ai' && (
                         <>
                           <SolidSparkle className="ml-2 w-3 h-3 flex-shrink-0" />
+                          {label.aiMethod === 'llm' && <span className="ml-1 text-xs font-medium">LLM</span>}
                           {label.confidenceScore !== undefined && (
-                            <span className="ml-1 text-xs font-medium">{label.confidenceScore.toFixed(2)}</span>
+                            <span
+                              className="ml-1 text-xs font-medium"
+                              title={
+                                label.aiMethod === 'llm'
+                                  ? 'Self-reported by the LLM; not comparable with model scores'
+                                  : 'Model confidence'
+                              }
+                            >
+                              {label.confidenceScore.toFixed(2)}
+                            </span>
                           )}
                         </>
                       )}
@@ -396,6 +406,17 @@ export default function TaxonomyBrowser({
                   return chipContent
                 })
             )}
+            {(() => {
+              // An AI suggestion may end above a leaf (the LLM can stop where it is unsure).
+              const deepest = selectedLabels.reduce<SelectedLabel | null>(
+                (max, label) => (!max || label.level > max.level ? label : max),
+                null
+              )
+              if (!deepest || deepest.source !== 'ai' || deepest.isLeaf || isUnknownNodeCode(deepest.nodeCode)) {
+                return null
+              }
+              return <span className="self-center text-xs text-gray-700">AI stopped at level {deepest.level}</span>
+            })()}
           </div>
         </div>
 

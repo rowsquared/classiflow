@@ -271,17 +271,42 @@
           "inference"
         ],
         "summary": "Create Inference Job",
-        "description": "Create an inference job for hierarchical classification.\n\nThis endpoint accepts sentences with field dictionaries, concatenates them into text,\nand classifies them using trained ye models for all hierarchical levels.\n\n**Authentication**: Requires Bearer token in Authorization header.\n\n**Request Format**:\n```json\n{\n  \"taxonomyKey\": \"ISCO\",\n  \"sentences\": [\n    {\n      \"sentence_id\": \"unique-id-1\",\n      \"fields\": {\n        \"Job Description\": \"Primary school teacher\",\n        \"Industry Description\": \"Ministry of Education\"\n      }\n    }\n  ]\n}\n```\n\n**Response**: Returns job ID for polling status via `/classify/{jobId}/status`\n\n**Processing**:\n1. Validates payload structure\n2. Concatenates fields into text (e.g., \"Job Description: ..., Industry Description: ...\")\n3. Loads trained models for the taxonomy\n4. Performs hierarchical inference (predicts Level 1, 2, 3, 4)\n5. Returns predictions for all levels\n\n**Notes**:\n- Models must be trained first using `/learn` endpoint\n- Processing is asynchronous; poll for results\n- All field values are concatenated with field names",
+        "description": "Create an inference job for hierarchical classification.\n\nThis endpoint accepts sentences with field dictionaries, concatenates them into text,\nand classifies them using trained ye models for all hierarchical levels.\n\n**Authentication**: Requires Bearer token in Authorization header.\n\n**Request Format**:\n```json\n{\n  \"taxonomyKey\": \"ISCO\",\n  \"sentences\": [\n    {\n      \"sentence_id\": \"unique-id-1\",\n      \"fields\": {\n        \"Job Description\": \"Primary school teacher\",\n        \"Industry Description\": \"Ministry of Education\"\n      }\n    }\n  ]\n}\n```\n\n**Methods** (optional `method` field; default `engine`, the trained models as before):\n- `llm_path_choice`: retrieves the 30 most similar taxonomy paths and lets an LLM pick\n  the path and how deep the record supports. Optional `llmBackend` names the LLM\n  backend (default `path_choice.backend`, Claude Haiku). Requires your own provider\n  key in the `X-LLM-API-Key` header; the sentences are sent to that provider and the\n  calls are billed to your key. The key is used for this job only and not stored.\n- `laya_path_choice`: the same retrieval, decided by the local Laya model.\n- `laya_cascade`: the local Laya top-down / bottom-up cascade.\n\nFor these methods each result also has `code`, `confidence` and, if it failed, `error`.\n\n**Response**: Returns job ID for polling status via `/classify/{jobId}/status`\n\n**Processing**:\n1. Validates payload structure\n2. Concatenates fields into text (e.g., \"Job Description: ..., Industry Description: ...\")\n3. Loads trained models for the taxonomy\n4. Performs hierarchical inference (predicts Level 1, 2, 3, 4)\n5. Returns predictions for all levels\n\n**Notes**:\n- Models must be trained first using `/learn` endpoint\n- Processing is asynchronous; poll for results\n- All field values are concatenated with field names",
         "operationId": "create_inference_job_classify_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-LLM-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your own LLM provider API key; required for method 'llm_path_choice'. Not stored.",
+              "title": "X-Llm-Api-Key"
+            },
+            "description": "Your own LLM provider API key; required for method 'llm_path_choice'. Not stored."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/InferenceRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "202": {
@@ -304,12 +329,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/classify/{job_id}/cancel": {
@@ -1096,6 +1116,17 @@
           "taxonomyKey": "ISCO"
         }
       },
+      "InferenceMethod": {
+        "type": "string",
+        "enum": [
+          "engine",
+          "llm_path_choice",
+          "laya_path_choice",
+          "laya_cascade"
+        ],
+        "title": "InferenceMethod",
+        "description": "How the sentences are classified."
+      },
       "InferenceRequest": {
         "properties": {
           "taxonomyKey": {
@@ -1125,6 +1156,24 @@
             "minItems": 1,
             "title": "Sentences",
             "description": "List of sentences to classify"
+          },
+          "method": {
+            "$ref": "#/components/schemas/InferenceMethod",
+            "description": "Classification method. 'engine' (default) is the trained taxomind engine. 'llm_path_choice' sends the request's sentences to an LLM provider and needs the caller's own provider key in the X-LLM-API-Key header. 'laya_path_choice' and 'laya_cascade' run a local Laya model.",
+            "default": "engine"
+          },
+          "llmBackend": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llmbackend",
+            "description": "llm_path_choice only: name of a `type: llm` backend in choice_backends (e.g. 'haiku', 'sonnet', 'llm'). Default: path_choice.backend from the server config."
           }
         },
         "type": "object",
@@ -1135,6 +1184,7 @@
         "title": "InferenceRequest",
         "description": "Request payload for classification inference.",
         "example": {
+          "method": "engine",
           "sentences": [
             {
               "fields": {
@@ -1161,6 +1211,18 @@
             "type": "string",
             "title": "Taxonomykey",
             "description": "Taxonomy used"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method",
+            "description": "Classification method used"
           },
           "results": {
             "items": {
@@ -2005,6 +2067,42 @@
             "type": "object",
             "title": "Predictions",
             "description": "Predicted labels by level {1: 'label1', 2: 'label2', ...}"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "Predicted code (deepest predicted level)"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence",
+            "description": "Model confidence for the predicted code (path choice and cascade methods)"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why this sentence got no prediction, if it failed"
           }
         },
         "type": "object",

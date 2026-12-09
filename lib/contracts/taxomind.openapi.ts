@@ -185,6 +185,17 @@ export interface paths {
          *     }
          *     ```
          *
+         *     **Methods** (optional `method` field; default `engine`, the trained models as before):
+         *     - `llm_path_choice`: retrieves the 30 most similar taxonomy paths and lets an LLM pick
+         *       the path and how deep the record supports. Optional `llmBackend` names the LLM
+         *       backend (default `path_choice.backend`, Claude Haiku). Requires your own provider
+         *       key in the `X-LLM-API-Key` header; the sentences are sent to that provider and the
+         *       calls are billed to your key. The key is used for this job only and not stored.
+         *     - `laya_path_choice`: the same retrieval, decided by the local Laya model.
+         *     - `laya_cascade`: the local Laya top-down / bottom-up cascade.
+         *
+         *     For these methods each result also has `code`, `confidence` and, if it failed, `error`.
+         *
          *     **Response**: Returns job ID for polling status via `/classify/{jobId}/status`
          *
          *     **Processing**:
@@ -766,9 +777,16 @@ export interface components {
             createdAt: string;
         };
         /**
+         * InferenceMethod
+         * @description How the sentences are classified.
+         * @enum {string}
+         */
+        InferenceMethod: "engine" | "llm_path_choice" | "laya_path_choice" | "laya_cascade";
+        /**
          * InferenceRequest
          * @description Request payload for classification inference.
          * @example {
+         *       "method": "engine",
          *       "sentences": [
          *         {
          *           "fields": {
@@ -805,6 +823,16 @@ export interface components {
              * @description List of sentences to classify
              */
             sentences: components["schemas"]["InferenceSentence"][];
+            /**
+             * @description Classification method. 'engine' (default) is the trained taxomind engine. 'llm_path_choice' sends the request's sentences to an LLM provider and needs the caller's own provider key in the X-LLM-API-Key header. 'laya_path_choice' and 'laya_cascade' run a local Laya model.
+             * @default engine
+             */
+            method: components["schemas"]["InferenceMethod"];
+            /**
+             * Llmbackend
+             * @description llm_path_choice only: name of a `type: llm` backend in choice_backends (e.g. 'haiku', 'sonnet', 'llm'). Default: path_choice.backend from the server config.
+             */
+            llmBackend?: string | null;
         };
         /**
          * InferenceResult
@@ -831,6 +859,11 @@ export interface components {
              * @description Taxonomy used
              */
             taxonomyKey: string;
+            /**
+             * Method
+             * @description Classification method used
+             */
+            method?: string | null;
             /**
              * Results
              * @description Predictions for all sentences
@@ -1418,6 +1451,21 @@ export interface components {
             predictions: {
                 [key: string]: string;
             };
+            /**
+             * Code
+             * @description Predicted code (deepest predicted level)
+             */
+            code?: string | null;
+            /**
+             * Confidence
+             * @description Model confidence for the predicted code (path choice and cascade methods)
+             */
+            confidence?: number | null;
+            /**
+             * Error
+             * @description Why this sentence got no prediction, if it failed
+             */
+            error?: string | null;
         };
         /**
          * SentenceError
@@ -2046,7 +2094,10 @@ export interface operations {
     create_inference_job_classify_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Your own LLM provider API key; required for method 'llm_path_choice'. Not stored. */
+                "X-LLM-API-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

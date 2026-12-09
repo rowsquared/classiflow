@@ -1,7 +1,21 @@
 # Taxomind classification methods: LLM or trained model
 
 Investigation of 9 December 2026, against Taxomind `main` at `665d6a4` (7 Dec 2026).
-Status: proposal. Archive this file once the work has landed.
+Status: Phase 1 done (behind `AI_LLM_METHODS`, off by default); Phase 2 waits
+for rowsquared/taxomind#1. Archive this file once the work has landed.
+
+**What Phase 1 did differently from the plan below:**
+
+- The taxonomy card has no "Label with AI" button. The method choice is on the
+  Send to AI page. The queue's "send selected records" action uses the
+  workspace default.
+- The record screen shows "LLM" next to the AI sparkle, with the confidence's
+  meaning ("self-reported" or "model confidence") in its tooltip. "AI stopped
+  at level N" appears when the deepest suggested label is not a leaf.
+- The AI jobs history shows the method and model next to the job type, not
+  in a column of its own.
+- Retired provider keys, like connection credentials, are erased at the next
+  settings change, not when their last job finishes.
 
 ## What changed in Taxomind
 
@@ -257,6 +271,14 @@ Each numbered step is one commit, with its tests, on `staging`.
 Refresh `lib/contracts/taxomind.openapi.json` from Taxomind `main` (we are on
 `f7a9e91`) and run `npm run taxomind:types`. `/label` is unchanged, so this only
 checks that nothing else moved.
+
+Done, from `665d6a4`. Only `/classify` changed: `InferenceMethod` is new, and
+`InferenceRequest`, `InferenceResult` and `PredictionResult` changed. The
+snapshot was taken without a running service: import
+`taxomind.services.api.fastapi_app` with FastAPI 0.121.3 and Pydantic 2.12.4
+(plus `email-validator`), stub the modules that are not installed (pandas,
+kedro_boot) and save `app.openapi()`. The same procedure reproduces the
+`f7a9e91` snapshot exactly (equal JSON).
 
 **1.9 Docs**
 

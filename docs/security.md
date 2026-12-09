@@ -153,6 +153,15 @@ is not stored.
   (`lib/ai-credentials.ts`, keys in `AI_CREDENTIALS_KEYS`, bound to their row),
   never returned by an API, written to a log, an audit payload or a job row.
   A replaced version's credential is erased once no job uses it.
+- **LLM provider keys** (`AIProviderKey`, `lib/ai-provider-keys.ts`; only with
+  `AI_LLM_METHODS` and an endpoint a platform admin allowed for LLM) follow the
+  same rules: per workspace, versioned, write-only (only the last four
+  characters are shown), encrypted with their own associated data so a
+  ciphertext cannot move between the connection and key tables, never logged
+  or audited, kept by queued LLM jobs and erased once retired and unused.
+  Removing the key turns the workspace's default method back to the trained
+  model. LLM suggestions send record text to the LLM provider on the
+  workspace's key; the settings page says so before a key is saved.
 - **Namespaces:** every request names `<AI_SOURCE_SLUG>--<workspaceId>`, so
   workspaces never train or query the same model at classiflow's end. Whether
   Taxomind enforces that separation for one credential is not verified yet
@@ -276,7 +285,7 @@ as an admin, has two-factor sign-in on.
 | `/progress/overview`, `/progress/activity` | GET | member; workload and activity in the caller's scope. `personId` / `teamId` narrow it and get 403 when outside the scope (labellers: only themselves, no team) |
 | `/progress/people` | GET | admin, supervisor (own subtree); same selector rule. Admins' unrestricted view also lists platform admins who labeled here without a membership |
 | `/progress/members` | GET | admin, supervisor; picker search within the caller's scope (names and roles only); a `teamId` outside it is a 403 |
-| `/ai-labeling/*`, `/ai-jobs/*`, `/ai-settings`, `/ai-settings/connection`, `/audit` | all | admin (credentials write-only) |
+| `/ai-labeling/*`, `/ai-jobs/*`, `/ai-settings`, `/ai-settings/connection`, `/ai-settings/llm-key`, `/audit` | all | admin (credentials and LLM keys write-only) |
 
 ## Known gaps
 

@@ -60,6 +60,7 @@ export default function ExportPageClient({ role }: { role: 'admin' | 'supervisor
   const [labels, setLabels] = useState<'all' | 'confirmed'>('all')
   const [statusColumns, setStatusColumns] = useState<boolean | null>(null)
   const withStatus = statusColumns ?? usesDouble
+  const [aiMethodColumns, setAIMethodColumns] = useState(false)
 
   // Double annotation analysis
   const [format, setFormat] = useState<AnalysisFormat>('pairs')
@@ -74,6 +75,7 @@ export default function ExportPageClient({ role }: { role: 'admin' | 'supervisor
     if (statusFilter !== 'all') params.set('status', statusFilter)
     if (labels === 'confirmed') params.set('labels', 'confirmed')
     params.set('statusColumns', String(withStatus))
+    if (aiMethodColumns) params.set('aiMethod', 'true')
     return api(`/export?${params}`)
   }
   const analysisUrl = () => {
@@ -178,6 +180,21 @@ export default function ExportPageClient({ role }: { role: 'admin' | 'supervisor
                     {usesDouble
                       ? 'On by default because this workspace uses double annotation.'
                       : 'Off by default: this workspace does not use double annotation.'}
+                  </span>
+                </span>
+              </label>
+              <label className="mt-3 flex items-start gap-2 text-sm text-gray-900">
+                <input
+                  type="checkbox"
+                  checked={aiMethodColumns}
+                  onChange={e => setAIMethodColumns(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Include AI suggestion method columns
+                  <span className="block text-xs text-gray-600">
+                    {'{taxonomyKey}'}_aimethod: engine (trained model) or llm. LLM confidences are self-reported and not
+                    comparable with model confidences.
                   </span>
                 </span>
               </label>

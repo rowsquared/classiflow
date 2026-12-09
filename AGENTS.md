@@ -337,6 +337,16 @@ writes need the same scope as reads. The access matrix is in
   records its version and keeps it. Never return, log or audit a credential.
   `AI_LABELING_API_URL` only pre-approves an endpoint; there is no
   deployment-wide token.
+- **LLM suggestions** (`AI_LLM_METHODS`, `lib/ai-provider-keys.ts`; plan and
+  status in `docs/taxomind-llm-methods.md`): a platform admin allows LLM per
+  endpoint (`AIEndpoint.llmAllowed`), a workspace admin stores a write-only
+  provider key (`AIProviderKey`, versioned like connections) and picks the
+  default method (`Workspace.aiDefaultMethod`, `aiLLMBackend`). Jobs take the
+  method from `methodForNewJobs()` and record `method`, `llmBackend` and the
+  key version; suggestions record `method` and `model`. LLM confidence is
+  self-reported: show and filter it apart (`aiMethod` queue filter, opt-in
+  `{taxonomyKey}_aimethod` export column). Until Taxomind's `/label` takes a
+  method (rowsquared/taxomind#1) the monitor fails LLM jobs.
 - `lib/ai-labeling.ts` is the HTTP boundary: `taxomindClient(connection)` with
   bearer token, timeouts, no redirects, job creation/status/cancellation, all
   typed by the OpenAPI contract (`lib/contracts/taxomind.ts`, including

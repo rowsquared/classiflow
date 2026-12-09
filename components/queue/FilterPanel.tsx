@@ -455,6 +455,21 @@ export default function FilterPanel({
                 <option value="false">No suggestion</option>
               </select>
             </div>
+            <div>
+              <label htmlFor={`${id}-ai-method`} className="text-xs text-gray-600 block mb-1">
+                Suggestion method
+              </label>
+              <select
+                id={`${id}-ai-method`}
+                value={draft.aiMethod ?? ''}
+                onChange={e => set('aiMethod', e.target.value || null)}
+                className={`${fieldBaseClasses} ${getFieldClasses(Boolean(draft.aiMethod))}`}
+              >
+                <option value="">Any</option>
+                <option value="engine">Trained model</option>
+                <option value="llm">LLM</option>
+              </select>
+            </div>
             <fieldset>
               <legend className="text-xs text-gray-600 block mb-1">Confidence range</legend>
               <div className="grid grid-cols-2 gap-2">

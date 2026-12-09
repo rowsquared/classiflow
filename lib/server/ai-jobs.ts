@@ -34,7 +34,14 @@ type JobRow = {
   taxonomy: { key: string }
   createdBy: { id: string; name: string | null; email: string } | null
 }
-type SentenceJobRow = JobRow & { totalSentences: number; processedSentences: number; failedSentences: number }
+type SentenceJobRow = JobRow & {
+  totalSentences: number
+  processedSentences: number
+  failedSentences: number
+  // Labeling jobs only.
+  method?: 'engine' | 'llm'
+  llmBackend?: string | null
+}
 
 function formatJob(job: JobRow | SentenceJobRow, type: AIJobType) {
   return {
@@ -49,6 +56,7 @@ function formatJob(job: JobRow | SentenceJobRow, type: AIJobType) {
           failedSentences: job.failedSentences
         }
       : {}),
+    ...('method' in job && job.method ? { method: job.method, llmBackend: job.llmBackend ?? null } : {}),
     startedAt: job.startedAt.toISOString(),
     completedAt: job.completedAt?.toISOString() || null,
     errorMessage: job.errorMessage,

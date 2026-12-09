@@ -245,6 +245,7 @@ export async function getRecord(user: CurrentUser, sentenceId: string) {
               isLeaf: node?.isLeaf || false,
               source: 'ai' as const,
               confidenceScore: suggestion.confidenceScore,
+              aiMethod: suggestion.method,
               taxonomy: {
                 key: suggestion.taxonomy.key
               }

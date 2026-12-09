@@ -43,6 +43,7 @@ export const queueFilterParsers = {
   aiCode: parseAsString,
   aiConfidenceMin: parseAsString,
   aiConfidenceMax: parseAsString,
+  aiMethod: parseAsString,
   flagged: parseAsBoolean,
   hasComments: parseAsBoolean,
   hasSubmittedLabels: parseAsBoolean,
@@ -83,6 +84,7 @@ export const EMPTY_QUEUE_FILTERS: QueueFilterValues = {
   aiCode: null,
   aiConfidenceMin: null,
   aiConfidenceMax: null,
+  aiMethod: null,
   flagged: null,
   hasComments: null,
   hasSubmittedLabels: null,
@@ -113,6 +115,7 @@ export function countActiveFilters(f: QueueFilterValues): number {
     Boolean(f.aiCode),
     f.aiConfidenceMin !== null,
     f.aiConfidenceMax !== null,
+    Boolean(f.aiMethod),
     f.hasSubmittedLabels !== null,
     f.hasAISuggestions !== null,
     Boolean(f.importId),
@@ -136,7 +139,8 @@ function appendFilters(params: URLSearchParams, f: QueueFilterValues) {
     'aiLevel',
     'aiCode',
     'aiConfidenceMin',
-    'aiConfidenceMax'
+    'aiConfidenceMax',
+    'aiMethod'
   ] as const
   for (const key of strings) {
     const value = f[key]

@@ -145,6 +145,7 @@ export default function TaxonomyCard({
                 <strong>{(taxonomy.newAnnotationsSinceLastLearning ?? 0).toLocaleString()}</strong> /{' '}
                 {learningThreshold.toLocaleString()} new annotations
               </p>
+              <p className="text-xs text-gray-600 mt-1">Improves the trained model only.</p>
             </div>
           </div>
         </div>

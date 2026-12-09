@@ -105,6 +105,7 @@ AI features stay disabled.
 | `AI_JOB_POLL_INTERVAL_MS` | no | 60000 | no | Status poll interval in milliseconds |
 | `AI_JOB_POLL_TIMEOUT_MS` | no | 18000000 (5 h) | no | Maximum remote running time in milliseconds, after which the app marks the job failed and requests cancellation |
 | `AI_MAX_ACTIVE_JOBS_PER_ENDPOINT` | no | 5 | Processing jobs allowed across all workspaces using the same AI endpoint |
+| `AI_LLM_METHODS` | no | `false` | no | `true` offers LLM suggestions next to the trained model (docs/taxomind-llm-methods.md). A platform admin still allows them per approved service, and each workspace stores its own LLM provider key (encrypted with `AI_CREDENTIALS_KEYS`). Until Taxomind runs LLM labelling through `/label`, LLM jobs fail with a clear message |
 
 `AI_LABELING_API_KEY` is no longer read: a deployment-wide token would give
 every workspace the same Taxomind access. Enter tokens per workspace instead.

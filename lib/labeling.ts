@@ -14,6 +14,8 @@ export type SelectedLabel = {
   isLeaf?: boolean
   source?: 'user' | 'ai'
   confidenceScore?: number
+  /** AI suggestions: trained engine or LLM (whose confidence is self-reported). */
+  aiMethod?: 'engine' | 'llm'
 }
 
 export type RecordAnnotation = {
@@ -25,6 +27,7 @@ export type RecordAnnotation = {
   taxonomy: { key: string }
   source?: 'user' | 'ai'
   confidenceScore?: number
+  aiMethod?: 'engine' | 'llm'
 }
 
 /** The record's labels (human ones, or else the AI suggestion) for one taxonomy, as browser selections. */
@@ -39,7 +42,8 @@ export function labelsFromAnnotations(annotations: RecordAnnotation[], taxonomyK
       definition: ann.nodeDefinition || undefined,
       isLeaf: ann.isLeaf || false,
       source: ann.source || 'user',
-      confidenceScore: ann.confidenceScore
+      confidenceScore: ann.confidenceScore,
+      aiMethod: ann.aiMethod
     }))
 }
 

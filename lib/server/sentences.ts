@@ -21,6 +21,7 @@ type AISuggestionView = {
   source: 'ai'
   taxonomy: { key: string }
   confidenceScore: number | null
+  aiMethod: 'engine' | 'llm'
 }
 
 /**
@@ -56,6 +57,8 @@ async function queueWhere(
   const aiCode = searchParams.get('aiCode') || ''
   const aiConfidenceMin = searchParams.get('aiConfidenceMin') || ''
   const aiConfidenceMax = searchParams.get('aiConfidenceMax') || ''
+  const aiMethodParam = searchParams.get('aiMethod')
+  const aiMethod = aiMethodParam === 'engine' || aiMethodParam === 'llm' ? aiMethodParam : null
   const flagged = searchParams.get('flagged') || ''
   const hasComments = searchParams.get('hasComments') || ''
   const hasSubmittedLabels = searchParams.get('hasSubmittedLabels') || ''
@@ -158,8 +161,10 @@ async function queueWhere(
   }
 
   // AI suggestion filters
-  if (aiTaxonomyKey || aiLevel || aiCode || aiConfidenceMin || aiConfidenceMax) {
+  if (aiTaxonomyKey || aiLevel || aiCode || aiConfidenceMin || aiConfidenceMax || aiMethod) {
     const aiFilter: Prisma.SentenceAISuggestionWhereInput = {}
+    // Confidences of the two methods are not comparable; filter them apart.
+    if (aiMethod) aiFilter.method = aiMethod
     if (aiTaxonomyKey) {
       aiFilter.taxonomy = { key: aiTaxonomyKey }
     }
@@ -544,7 +549,8 @@ export async function listQueue(user: CurrentUser, searchParams: URLSearchParams
           taxonomy: {
             key: suggestion.taxonomy.key
           },
-          confidenceScore: suggestion.confidenceScore
+          confidenceScore: suggestion.confidenceScore,
+          aiMethod: suggestion.method
         })
         return acc
       },

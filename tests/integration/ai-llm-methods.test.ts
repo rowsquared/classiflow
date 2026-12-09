@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { parse } from 'csv-parse/sync'
 import type { User, Workspace } from '@/lib/generated/prisma/client'
 import { decryptCredential, deploymentKeyring, providerKeyAad } from '@/lib/ai-credentials'
 import {
@@ -20,6 +21,9 @@ import * as endpointRoute from '@/app/api/ai-endpoints/[endpointId]/route'
 import * as settingsRoute from '@/app/api/workspaces/[workspaceId]/ai-settings/route'
 import * as keyRoute from '@/app/api/workspaces/[workspaceId]/ai-settings/llm-key/route'
 import * as jobsRoute from '@/app/api/workspaces/[workspaceId]/ai-labeling/jobs/route'
+import * as queueRoute from '@/app/api/workspaces/[workspaceId]/sentences/route'
+import * as detailRoute from '@/app/api/workspaces/[workspaceId]/sentences/[sentenceId]/route'
+import * as exportRoute from '@/app/api/workspaces/[workspaceId]/export/route'
 
 // Jobs stay queued: these tests look at what job creation records, not at the monitor.
 vi.mock('@/lib/ai-job-monitor', async importOriginal => ({
@@ -257,5 +261,70 @@ describe('method on labeling jobs', () => {
     expect(res.status).toBe(409)
     expect((await res.json()).code).toBe('llm_disabled')
     expect(await prisma.aILabelingJob.count()).toBe(0)
+  })
+})
+
+describe('method on suggestions', () => {
+  async function suggested() {
+    signInAs(admin)
+    const taxonomy = await createTaxonomy('occ')
+    const [engine, llm] = await createSentences(2)
+    const suggestion = (sentenceId: string, method: 'engine' | 'llm', confidenceScore: number) => ({
+      workspaceId: ws.id,
+      taxonomyId: taxonomy.id,
+      sentenceId,
+      level: 1,
+      nodeCode: '02',
+      confidenceScore,
+      method,
+      model: method === 'llm' ? 'haiku' : null
+    })
+    await prisma.sentenceAISuggestion.createMany({
+      data: [suggestion(engine.id, 'engine', 0.4), suggestion(llm.id, 'llm', 0.9)]
+    })
+    return { engine, llm }
+  }
+
+  it('shows the method in the queue and the record, and filters by it', async () => {
+    const { engine, llm } = await suggested()
+    const ids = async (query: string) =>
+      (await (await queueRoute.GET(request(`/x?limit=100${query}`), params())).json()).sentences
+        .map((s: { id: string }) => s.id)
+        .sort()
+    expect(await ids('&aiMethod=llm')).toEqual([llm.id])
+    expect(await ids('&aiMethod=engine')).toEqual([engine.id])
+    expect(await ids('&aiMethod=llm&aiConfidenceMax=0.5')).toEqual([])
+
+    const list = await (await queueRoute.GET(request('/x?limit=100'), params())).json()
+    const methods = Object.fromEntries(
+      list.sentences.map((s: { id: string; annotations: Array<{ source: string; aiMethod?: string }> }) => [
+        s.id,
+        s.annotations.find(a => a.source === 'ai')?.aiMethod
+      ])
+    )
+    expect(methods).toEqual({ [engine.id]: 'engine', [llm.id]: 'llm' })
+    const record = await (await detailRoute.GET(request('/x'), params({ sentenceId: llm.id }))).json()
+    expect(record.annotations.map((a: { aiMethod?: string }) => a.aiMethod)).toEqual(['llm'])
+  })
+
+  it('exports the method only when asked', async () => {
+    const { engine, llm } = await suggested()
+    const csv = async (query: string) => {
+      const res = await exportRoute.GET(request(`/x?statusColumns=false${query}`), params())
+      expect(res.status).toBe(200)
+      const [header, ...rows] = parse(await res.text()) as string[][]
+      return { header: header!, rows }
+    }
+    expect((await csv('')).header).not.toContain('occ_aimethod')
+    const { header, rows } = await csv('&aiMethod=true')
+    expect(header.slice(header.indexOf('occ_ai1'), header.indexOf('occ_ai1') + 5)).toEqual([
+      'occ_ai1',
+      'occ_ai1c',
+      'occ_ai2',
+      'occ_ai2c',
+      'occ_aimethod'
+    ])
+    const byId = Object.fromEntries(rows.map(r => [r[0], r[header.indexOf('occ_aimethod')]]))
+    expect(byId).toEqual({ [engine.recordKey]: 'engine', [llm.recordKey]: 'llm' })
   })
 })

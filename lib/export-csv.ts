@@ -98,6 +98,8 @@ type ColumnPlan = {
   activeTaxonomyIds: string[]
   /** annotation_mode, annotation_status and <key>_annotation_status are included. */
   statusColumns: boolean
+  /** <key>_aimethod (engine or llm) follows each taxonomy's AI columns. */
+  aiMethodColumns: boolean
 }
 
 /** Refuses an export whose generated headers would collide (e.g. unusual taxonomy keys). */
@@ -114,17 +116,19 @@ export class ExportColumnError extends Error {}
 export async function prepareRecordExport(
   scope: ExportScope,
   filter: Prisma.SentenceWhereInput,
-  statusColumns?: boolean
+  statusColumns?: boolean,
+  aiMethodColumns = false
 ) {
   const where = { ...filter, workspaceId: scope.workspaceId }
   const includeStatus = statusColumns ?? (await scoped(scope, () => db().doubleRound.count())) > 0
-  return planColumns(scope, where, includeStatus)
+  return planColumns(scope, where, includeStatus, aiMethodColumns)
 }
 
 async function planColumns(
   scope: ExportScope,
   where: Prisma.SentenceWhereInput,
-  statusColumns: boolean
+  statusColumns: boolean,
+  aiMethodColumns: boolean
 ): Promise<ColumnPlan> {
   const fields: string[] = []
   const supports: string[] = []
@@ -182,9 +186,13 @@ async function planColumns(
     ...fields.map(text),
     ...supports.map(text),
     ...taxonomies.flatMap(t => Array.from({ length: t.maxDepth }, (_, l) => plain(`${t.key}_${l + 1}`))),
-    ...taxonomies.flatMap(t =>
-      Array.from({ length: t.maxDepth }, (_, l) => [plain(`${t.key}_ai${l + 1}`), plain(`${t.key}_ai${l + 1}c`)]).flat()
-    ),
+    ...taxonomies.flatMap(t => [
+      ...Array.from({ length: t.maxDepth }, (_, l) => [
+        plain(`${t.key}_ai${l + 1}`),
+        plain(`${t.key}_ai${l + 1}c`)
+      ]).flat(),
+      ...(aiMethodColumns ? [plain(`${t.key}_aimethod`)] : [])
+    ]),
     plain('status'),
     plain('flagged'),
     text('last_editor'),
@@ -199,7 +207,7 @@ async function planColumns(
       : [])
   ]
   assertUniqueHeaders(columns)
-  return { columns, fields, supports, taxonomies, activeTaxonomyIds, statusColumns }
+  return { columns, fields, supports, taxonomies, activeTaxonomyIds, statusColumns, aiMethodColumns }
 }
 
 const exportCode = (code: string) => (isUnknownNodeCode(code) ? 'UNKNOWN' : code)
@@ -209,7 +217,7 @@ async function readRows(args: Omit<Prisma.SentenceFindManyArgs, 'include' | 'sel
     ...args,
     include: {
       annotations: { where: { source: 'user' }, select: { taxonomyId: true, level: true, nodeCode: true } },
-      aiSuggestions: { select: { taxonomyId: true, level: true, nodeCode: true, confidenceScore: true } },
+      aiSuggestions: { select: { taxonomyId: true, level: true, nodeCode: true, confidenceScore: true, method: true } },
       comments: { select: { body: true, author: { select: { name: true } } }, orderBy: { createdAt: 'asc' } },
       lastEditor: { select: { name: true } },
       _count: { select: { doubleTasks: { where: { ...PARTICIPATING, flagged: true } } } },
@@ -248,6 +256,10 @@ function toRow(s: Awaited<ReturnType<typeof readRows>>[number], plan: ColumnPlan
     for (let level = 1; level <= t.maxDepth; level++) {
       const ai = suggestions.get(`${t.id}:${level}`)
       row.push(ai ? exportCode(ai.nodeCode) : '', ai ? ai.confidenceScore.toFixed(4) : '')
+    }
+    if (plan.aiMethodColumns) {
+      // One job writes every level of a taxonomy's suggestion, so they share a method.
+      row.push(s.aiSuggestions.find(a => a.taxonomyId === t.id)?.method ?? '')
     }
   }
   row.push(
@@ -296,11 +308,13 @@ export async function exportStream(
     neutralizeFormulas: boolean
     /** Status columns; default: only when the workspace ever used double annotation. */
     statusColumns?: boolean
+    /** <key>_aimethod columns; off by default. */
+    aiMethodColumns?: boolean
     onDone?: (records: number) => Promise<void> | void
   }
 ): Promise<ReadableStream<Uint8Array>> {
   const where = { ...filter, workspaceId: scope.workspaceId }
-  const plan = await prepareRecordExport(scope, filter, opts.statusColumns)
+  const plan = await prepareRecordExport(scope, filter, opts.statusColumns, opts.aiMethodColumns)
   const encoder = new TextEncoder()
   const iterator = pages(where, args => scoped(scope, () => readRows(args)))
   let records = 0

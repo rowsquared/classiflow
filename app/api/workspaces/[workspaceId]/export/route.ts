@@ -18,6 +18,7 @@ import { logError } from '@/lib/logger'
  *   comparedFrom/comparedTo=YYYY-MM-DD, text=false (pairs without record text).
  * statusColumns=true|false: the records export's annotation status columns
  *   (default: only when the workspace ever used double annotation).
+ * aiMethod=true: the records export's {taxonomyKey}_aimethod columns (engine or llm; default off).
  *
  * Admins: every format. Supervisors: the double annotation formats (details,
  * pairs, agreement, analysis) for their team's records, without records they
@@ -50,6 +51,7 @@ export const GET = workspaceRoute(
       }
       const statusColumnsParam = searchParams.get('statusColumns')
       const statusColumns = statusColumnsParam === null ? undefined : statusColumnsParam === 'true'
+      const aiMethodColumns = searchParams.get('aiMethod') === 'true'
       const day = (value: string | null, end: boolean) => {
         if (!value) return null
         const date = new Date(`${value}T${end ? '23:59:59.999' : '00:00:00.000'}Z`)
@@ -124,7 +126,7 @@ export const GET = workspaceRoute(
         }
       }
       if (searchParams.get('prepare') === 'true') {
-        if (format === 'records') await prepareRecordExport(scope, filter, statusColumns)
+        if (format === 'records') await prepareRecordExport(scope, filter, statusColumns, aiMethodColumns)
         return NextResponse.json({ ok: true })
       }
       const entityId = format === 'records' ? 'records' : `double-annotation-${format}`
@@ -172,7 +174,8 @@ export const GET = workspaceRoute(
               ? await agreementStream(scope, filter, analysis, streamOpts)
               : await exportStream(scope, filter, {
                   ...streamOpts,
-                  statusColumns
+                  statusColumns,
+                  aiMethodColumns
                 })
       const fileName = {
         records: 'export',

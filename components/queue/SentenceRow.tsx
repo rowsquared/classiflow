@@ -33,6 +33,7 @@ type Annotation = {
     key: string
   }
   confidenceScore?: number
+  aiMethod?: 'engine' | 'llm'
 }
 
 type Comment = {
@@ -305,7 +306,13 @@ export default function SentenceRow({
                     className={`text-xs px-2 py-0.5 rounded whitespace-nowrap flex items-center ${ann.source === 'ai' ? 'gap-0.5' : 'gap-1'} ${getTaxonomyColor(taxonomyKey)}`}
                     title={`${ann.taxonomy.key} L${ann.level}: ${ann.nodeCode}${
                       ann.nodeLabel ? ` - ${ann.nodeLabel}` : ''
-                    }${ann.source === 'ai' && ann.confidenceScore !== undefined ? ` (AI confidence ${ann.confidenceScore.toFixed(2)})` : ''}`}
+                    }${
+                      ann.source === 'ai' && ann.confidenceScore !== undefined
+                        ? ann.aiMethod === 'llm'
+                          ? ` (LLM suggestion, self-reported confidence ${ann.confidenceScore.toFixed(2)})`
+                          : ` (AI confidence ${ann.confidenceScore.toFixed(2)})`
+                        : ''
+                    }`}
                   >
                     {ann.source === 'ai' && <SolidSparkle className="w-3 h-3" />}
                     {ann.nodeCode}

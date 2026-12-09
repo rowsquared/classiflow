@@ -106,8 +106,9 @@ database administrator. Keep the runtime connection on `APP_DB_USER`.
 
 ## AI credentials
 
-Each workspace's Taxomind access token is stored encrypted (AES-256-GCM) with
-the keys in `AI_CREDENTIALS_KEYS` (ENV_SETUP.md). The database alone holds no
+Each workspace's Taxomind access token, and its LLM provider key when LLM
+suggestions are on, is stored encrypted (AES-256-GCM) with the keys in
+`AI_CREDENTIALS_KEYS` (ENV_SETUP.md). The database alone holds no
 usable token, and the keys alone hold no data:
 
 - **Back up the keys separately from the database** (a password manager or the
@@ -125,7 +126,8 @@ usable token, and the keys alone hold no data:
   ```
 
   Remove the old key and restart. (The script runs as the schema owner, which
-  sees every workspace's connections; it never prints a token.)
+  sees every workspace's connections and LLM keys, and re-encrypts both; it
+  never prints a token.)
 - A connection version that was replaced keeps its token only while jobs that
   started with it are running; the next settings change erases it.
 - Taxomind services must be approved by a platform admin (AI services page)

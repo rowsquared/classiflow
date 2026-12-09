@@ -16,6 +16,8 @@ import { badgeClass, buttonClass, dialogPanelClass, panelClass, type BadgeTone }
 export type AIJob = {
   id: string
   type: 'labeling' | 'learning' | 'taxonomy_sync'
+  method?: 'engine' | 'llm'
+  llmBackend?: string | null
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled'
   taxonomy: string
   totalSentences?: number
@@ -203,6 +205,11 @@ export default function AIJobsClient({ initialJobs, initialPagination }: Props) 
                         <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-medium">
                           {getJobTypeLabel(job.type)}
                         </span>
+                        {job.method === 'llm' && (
+                          <span className="ml-1 text-xs text-gray-700">
+                            LLM{job.llmBackend ? ` (${job.llmBackend})` : ''}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-900">{job.taxonomy}</td>
                       <td className="px-4 py-3">
