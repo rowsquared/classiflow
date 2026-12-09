@@ -61,7 +61,7 @@ export function aiDeployment(): AIDeployment {
   return { keysConfigured, keysError, sourceSlugConfigured, ready: keysConfigured && sourceSlugConfigured }
 }
 
-function keyring() {
+export function keyring() {
   const ring = deploymentKeyring()
   if (!ring) throw new CredentialError('AI_CREDENTIALS_KEYS is not set')
   return ring
@@ -133,6 +133,8 @@ export type EndpointSummary = {
   allWorkspaces: boolean
   /** The workspaces it is open to when not open to all. */
   workspaceIds: string[]
+  /** Workspaces may run LLM jobs through it (record text goes to an LLM provider). */
+  llmAllowed: boolean
 }
 
 const endpointSelect = {
@@ -142,6 +144,7 @@ const endpointSelect = {
   createdAt: true,
   retiredAt: true,
   allWorkspaces: true,
+  llmAllowed: true,
   grants: { select: { workspaceId: true }, orderBy: { workspaceId: 'asc' } }
 } as const
 
@@ -209,6 +212,19 @@ export async function setEndpointAccess(input: {
   })
 }
 
+/**
+ * Opens an endpoint to LLM jobs, or closes it. Closing stops new LLM jobs on
+ * it (`llm_not_allowed`); running jobs finish. Returns null for an unknown
+ * endpoint.
+ */
+export async function setEndpointLLMAllowed(endpointId: string, llmAllowed: boolean): Promise<EndpointSummary | null> {
+  const result = await prisma.aIEndpoint.updateMany({ where: { id: endpointId }, data: { llmAllowed } })
+  if (result.count === 0) return null
+  return endpointSummary(
+    await prisma.aIEndpoint.findUniqueOrThrow({ where: { id: endpointId }, select: endpointSelect })
+  )
+}
+
 /** Approves an endpoint, or approves a retired one again. */
 export async function approveEndpoint(input: { name: string; baseUrl: string; actorId: string }) {
   const baseUrl = normalizeEndpointUrl(input.baseUrl)
@@ -261,7 +277,9 @@ const versionSelect = {
   createdAt: true,
   retiredAt: true,
   credential: true,
-  endpoint: { select: { id: true, name: true, baseUrl: true, retiredAt: true, allWorkspaces: true } }
+  endpoint: {
+    select: { id: true, name: true, baseUrl: true, retiredAt: true, allWorkspaces: true, llmAllowed: true }
+  }
 } as const
 
 type VersionRow = {
@@ -271,7 +289,14 @@ type VersionRow = {
   createdAt: Date
   retiredAt: Date | null
   credential: string | null
-  endpoint: { id: string; name: string; baseUrl: string; retiredAt: Date | null; allWorkspaces: boolean }
+  endpoint: {
+    id: string
+    name: string
+    baseUrl: string
+    retiredAt: Date | null
+    allWorkspaces: boolean
+    llmAllowed: boolean
+  }
 }
 
 /** What the API shows of a connection version: never the credential, only whether one is stored. */
@@ -290,7 +315,7 @@ export function connectionSummary(row: VersionRow, endpointAllowed = true) {
 }
 export type ConnectionSummary = ReturnType<typeof connectionSummary>
 
-async function activeVersion(): Promise<VersionRow | null> {
+export async function activeVersion(): Promise<VersionRow | null> {
   return db().aIConnectionVersion.findFirst({
     where: { retiredAt: null },
     orderBy: { version: 'desc' },
@@ -309,7 +334,10 @@ async function endpointAllowed(endpoint: { id: string; allWorkspaces: boolean },
 }
 
 /** Why the active version cannot run new jobs, or null when it can. */
-async function activeVersionProblem(active: VersionRow | null, workspaceId: string): Promise<AIUnavailable | null> {
+export async function activeVersionProblem(
+  active: VersionRow | null,
+  workspaceId: string
+): Promise<AIUnavailable | null> {
   if (!active) return 'no_connection'
   if (active.endpoint.retiredAt) return 'endpoint_retired'
   if (!(await endpointAllowed(active.endpoint, workspaceId))) return 'endpoint_not_allowed'
@@ -417,6 +445,9 @@ export type AIUnavailable =
   | 'endpoint_retired'
   | 'endpoint_not_allowed'
   | 'credential_missing'
+  | 'llm_disabled'
+  | 'llm_not_allowed'
+  | 'llm_key_missing'
 
 export const AI_UNAVAILABLE_MESSAGES: Record<AIUnavailable, string> = {
   deployment_not_configured: 'AI is not available on this deployment (AI_CREDENTIALS_KEYS and AI_SOURCE_SLUG).',
@@ -424,7 +455,10 @@ export const AI_UNAVAILABLE_MESSAGES: Record<AIUnavailable, string> = {
   no_connection: 'This workspace has no AI connection. An admin can add one under Admin › AI settings.',
   endpoint_retired: "The AI service of this workspace's connection is no longer approved. Choose another one.",
   endpoint_not_allowed: "This workspace may no longer use its connection's AI service. Choose another one.",
-  credential_missing: "The AI connection's credential is missing. Add the connection again."
+  credential_missing: "The AI connection's credential is missing. Add the connection again.",
+  llm_disabled: 'LLM suggestions are not available on this deployment.',
+  llm_not_allowed: "This workspace's AI service does not allow LLM suggestions. A platform admin can allow them.",
+  llm_key_missing: 'LLM suggestions need an LLM provider key. An admin can add one under Admin › AI settings.'
 }
 
 /**

@@ -1,5 +1,5 @@
 import LoadError from '@/components/LoadError'
-import { workspaceAISettings } from '@/lib/ai-connections'
+import { aiSettingsResponse } from '@/lib/ai-provider-keys'
 import { asJson } from '@/lib/server/json'
 import { requirePageUser } from '@/lib/server/page-user'
 import { withWorkspace } from '@/lib/workspace/db'
@@ -12,7 +12,7 @@ export default async function AISettingsPage({ params }: { params: Promise<{ wor
 
   let settings
   try {
-    settings = asJson(await withWorkspace(workspaceId, () => workspaceAISettings()))
+    settings = asJson(await withWorkspace(workspaceId, () => aiSettingsResponse()))
   } catch (error) {
     await logError('AI settings page failed to load', error)
     return <LoadError title="AI settings" what="the AI settings" />

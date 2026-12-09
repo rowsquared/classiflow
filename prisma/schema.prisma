@@ -210,6 +210,10 @@ model Workspace {
   aiLabelingBatchSize         Int?
   aiLearningBatchSize         Int?
   aiLearningMinNewAnnotations Int?
+  // The suggestion method offered by default, and the LLM backend for LLM
+  // jobs (null: the first one offered, lib/ai-provider-keys.ts).
+  aiDefaultMethod             AIMethod        @default(engine)
+  aiLLMBackend                String?
 
   createdBy        User?                 @relation("WorkspaceCreator", fields: [createdById], references: [id], onDelete: SetNull)
   memberships      WorkspaceMembership[]
@@ -220,6 +224,7 @@ model Workspace {
   aiLearningJobs   AILearningJob[]
   aiSyncJobs       AITaxonomySyncJob[]
   aiConnections    AIConnectionVersion[]
+  aiProviderKeys   AIProviderKey[]
   auditLogs        AuditLog[]
   invitations      WorkspaceInvitation[]
   memberImports    MemberImport[]
@@ -276,6 +281,9 @@ model Taxonomy {
   lastLearningError               String?
   learningBacklog                 Boolean   @default(false)
   newAnnotationsSinceLastLearning Int       @default(0)
+  // What the taxonomy classifies ("the occupation of the person described"),
+  // for LLM prompts; `description` serves as its name.
+  aiSubject                       String?
 
   workspace      Workspace              @relation(fields: [workspaceId], references: [id])
   nodes          TaxonomyNode[]
@@ -464,6 +472,10 @@ model SentenceAISuggestion {
   nodeCode        String
   confidenceScore Float
   suggestedAt     DateTime @default(now())
+  // How the suggestion was made: the trained engine, or an LLM (`model` names
+  // the LLM backend). Confidences of the two are not comparable.
+  method          AIMethod @default(engine)
+  model           String?
 
   sentence Sentence @relation(fields: [workspaceId, sentenceId], references: [workspaceId, id], onDelete: Cascade)
   taxonomy Taxonomy @relation(fields: [workspaceId, taxonomyId], references: [workspaceId, id], onDelete: Cascade)
@@ -473,6 +485,14 @@ model SentenceAISuggestion {
   @@index([taxonomyId, nodeCode])
   @@index([confidenceScore])
   @@index([suggestedAt])
+}
+
+// How Taxomind classifies a labeling job: its trained engine, or an LLM that
+// picks among retrieved taxonomy paths (Taxomind method llm_path_choice), run
+// on the workspace's own provider key (AIProviderKey).
+enum AIMethod {
+  engine
+  llm
 }
 
 enum AILabelingJobStatus {
@@ -506,12 +526,18 @@ model AILabelingJob {
   leaseExpiresAt      DateTime?
   // The request that created the job; sent to Taxomind as x-request-id.
   requestId           String?
+  // Chosen when the job is created and kept: the method, the LLM backend and
+  // the provider key version an LLM job runs with.
+  method              AIMethod            @default(engine)
+  llmBackend          String?
+  providerKeyId       String?
 
-  workspace  Workspace            @relation(fields: [workspaceId], references: [id])
-  createdBy  User                 @relation(fields: [createdById], references: [id])
-  taxonomy   Taxonomy             @relation(fields: [workspaceId, taxonomyId], references: [workspaceId, id])
-  connection AIConnectionVersion  @relation(fields: [workspaceId, connectionVersionId], references: [workspaceId, id])
-  inputs     AILabelingJobInput[]
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id])
+  createdBy   User                 @relation(fields: [createdById], references: [id])
+  taxonomy    Taxonomy             @relation(fields: [workspaceId, taxonomyId], references: [workspaceId, id])
+  connection  AIConnectionVersion  @relation(fields: [workspaceId, connectionVersionId], references: [workspaceId, id])
+  providerKey AIProviderKey?       @relation(fields: [workspaceId, providerKeyId], references: [workspaceId, id])
+  inputs      AILabelingJobInput[]
 
   @@unique([workspaceId, id])
   @@index([status])
@@ -633,6 +659,9 @@ model AIEndpoint {
   startBackoffUntil DateTime?
   // Open to every workspace, or only to those with an AIEndpointGrant.
   allWorkspaces Boolean   @default(true)
+  // Whether workspaces may run LLM jobs through this endpoint. Record text then
+  // goes to a third-party LLM provider, so this is the platform admin's call.
+  llmAllowed    Boolean   @default(false)
 
   connections AIConnectionVersion[]
   grants      AIEndpointGrant[]
@@ -674,6 +703,29 @@ model AIConnectionVersion {
   labelingJobs AILabelingJob[]
   learningJobs AILearningJob[]
   syncJobs     AITaxonomySyncJob[]
+
+  @@unique([workspaceId, version])
+  @@unique([workspaceId, id])
+}
+
+// One immutable version of a workspace's LLM provider key, sent to Taxomind
+// with LLM jobs (lib/ai-provider-keys.ts). Kept apart from the connection so
+// either can be replaced alone. Like connection versions: a new key retires the
+// previous one, LLM jobs keep the version they started with, and a retired
+// key's ciphertext is erased once no active job uses it.
+model AIProviderKey {
+  id          String    @id @default(cuid())
+  workspaceId String
+  version     Int
+  provider    String // anthropic | openai
+  credential  String? // Ciphertext with its key id; never returned by any API
+  last4       String // Shown in settings to tell keys apart
+  createdById String?
+  createdAt   DateTime  @default(now())
+  retiredAt   DateTime?
+
+  workspace    Workspace       @relation(fields: [workspaceId], references: [id])
+  labelingJobs AILabelingJob[]
 
   @@unique([workspaceId, version])
   @@unique([workspaceId, id])

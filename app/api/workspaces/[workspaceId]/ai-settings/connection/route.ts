@@ -5,9 +5,9 @@ import {
   ConnectionInputError,
   approvedEndpoint,
   createConnectionVersion,
-  removeActiveConnection,
-  workspaceAISettings
+  removeActiveConnection
 } from '@/lib/ai-connections'
+import { aiSettingsResponse } from '@/lib/ai-provider-keys'
 import { audit } from '@/lib/audit'
 import { probeTaxomindConnection } from '@/lib/ai-labeling'
 import { withWorkspace } from '@/lib/workspace/db'
@@ -52,7 +52,7 @@ export const POST = workspaceRoute(
             entityId: connection.id,
             payload: { version: connection.version, endpointId: connection.endpoint.id, authority: actor.authority }
           })
-          return NextResponse.json(await workspaceAISettings(), { status: 201 })
+          return NextResponse.json(await aiSettingsResponse(), { status: 201 })
         },
         { write: true }
       )
@@ -75,5 +75,5 @@ export const DELETE = workspaceRoute(['admin'], async (_req, { user: actor }) =>
       payload: { authority: actor.authority }
     })
   }
-  return NextResponse.json(await workspaceAISettings())
+  return NextResponse.json(await aiSettingsResponse())
 })

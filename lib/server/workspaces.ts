@@ -213,6 +213,7 @@ export const WORKSPACE_DELETE_TABLES = [
   'AILearningJob',
   'AITaxonomySyncJob',
   'AIConnectionVersion',
+  'AIProviderKey',
   'SentenceAssignment',
   'Sentence',
   'SentenceImport',

@@ -51,6 +51,11 @@
   batch ID. Add the key for learning and taxonomy sync with the new contract.
 - [ ] **Taxonomy lifecycle.** Support deleting a taxonomy and its model in Taxomind,
   then call that operation when a workspace deletes a taxonomy.
+- [ ] **LLM or trained model.** Let workspaces choose Taxomind's LLM path
+  choice or the trained engine; needs `method` on `/label`, taxonomy profiles
+  for scoped keys and safe key handling in Taxomind. Plan and decisions:
+  [taxomind-llm-methods.md](taxomind-llm-methods.md); request to Taxomind:
+  [rowsquared/taxomind#1](https://github.com/rowsquared/taxomind/issues/1).
 
 See the [Taxomind integration plan](archive/taxomind-isolation.md) for the
 proposed API changes and verification cases.

@@ -37,7 +37,7 @@ export default function DeleteWorkspace({
     ['Classification codes', ['TaxonomyNode']],
     ['Memberships', ['WorkspaceMembership']],
     ['AI jobs', ['AILabelingJob', 'AILearningJob', 'AITaxonomySyncJob']],
-    ['AI connections', ['AIConnectionVersion']],
+    ['AI connections and LLM keys', ['AIConnectionVersion', 'AIProviderKey']],
     ['Invitations', ['WorkspaceInvitation']],
     ['Email delivery history', ['OutgoingMail']],
     ['Record and member imports', ['SentenceImport', 'MemberImport']],

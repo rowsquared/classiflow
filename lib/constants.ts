@@ -79,3 +79,11 @@ export function aiSourceSlug(workspaceId: string): string {
   if (!AI_SOURCE_SLUG) throw new Error('AI_SOURCE_SLUG must be set when the AI service is configured')
   return `${AI_SOURCE_SLUG}--${workspaceId}`
 }
+
+/**
+ * Whether workspaces may use Taxomind's LLM method (docs/taxomind-llm-methods.md).
+ * Off by default while Taxomind cannot run it through /label; read on each call.
+ */
+export function aiLLMMethodsEnabled(): boolean {
+  return process.env.AI_LLM_METHODS === 'true'
+}

@@ -88,6 +88,11 @@ export type AuditAction =
   | 'ai.endpoint_retired'
   | 'ai.endpoint_access_changed'
   | 'ai.job_settings_changed'
+  | 'ai.method_settings_changed'
+  | 'ai.llm_key_set'
+  | 'ai.llm_key_removed'
+  | 'ai.endpoint_llm_allowed'
+  | 'ai.endpoint_llm_disallowed'
   | 'access.denied'
 
 export type AuditEntry = {

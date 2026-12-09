@@ -97,3 +97,8 @@ export function decryptCredential(stored: string, aad: string, keyring: Keyring)
 export function credentialAad(workspaceId: string, connectionId: string): string {
   return `classiflow:ai-credential:${workspaceId}:${connectionId}`
 }
+
+/** Additional authenticated data of an LLM provider key (AIProviderKey), distinct from connection credentials. */
+export function providerKeyAad(workspaceId: string, keyId: string): string {
+  return `classiflow:ai-provider-key:${workspaceId}:${keyId}`
+}
