@@ -13,6 +13,7 @@ export type ApprovedEndpoint = {
   retiredAt: string | null
   allWorkspaces: boolean
   workspaceIds: string[]
+  llmAllowed: boolean
 }
 
 type WorkspaceOption = { id: string; name: string }
@@ -28,11 +29,14 @@ type Deployment = { ready: boolean; keysConfigured: boolean; keysError: string |
 export default function AIEndpointsPanel({
   initialEndpoints,
   deployment,
-  workspaces
+  workspaces,
+  llmOffered = false
 }: {
   initialEndpoints: ApprovedEndpoint[]
   deployment: Deployment
   workspaces: WorkspaceOption[]
+  /** The deployment offers LLM suggestions (AI_LLM_METHODS). */
+  llmOffered?: boolean
 }) {
   const [endpoints, setEndpoints] = useState(initialEndpoints)
   const [name, setName] = useState('')
@@ -96,6 +100,23 @@ export default function AIEndpointsPanel({
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The access could not be changed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const setLLMAllowed = async (endpoint: ApprovedEndpoint, llmAllowed: boolean) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await fetchJson(`/api/ai-endpoints/${endpoint.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ llmAllowed })
+      })
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The change could not be saved')
     } finally {
       setBusy(false)
     }
@@ -168,6 +189,17 @@ export default function AIEndpointsPanel({
                     ' · retired'
                   ) : (
                     <span className="block text-xs text-gray-600">Open to {accessText(endpoint)}</span>
+                  )}
+                  {llmOffered && !endpoint.retiredAt && (
+                    <label className="mt-1 flex items-center gap-2 text-xs text-gray-700">
+                      <input
+                        type="checkbox"
+                        checked={endpoint.llmAllowed}
+                        disabled={busy}
+                        onChange={e => void setLLMAllowed(endpoint, e.target.checked)}
+                      />
+                      Allow LLM suggestions (record text is sent to the workspace&apos;s LLM provider)
+                    </label>
                   )}
                 </span>
                 {!endpoint.retiredAt && (

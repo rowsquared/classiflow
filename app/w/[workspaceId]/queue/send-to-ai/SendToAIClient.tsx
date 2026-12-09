@@ -18,11 +18,14 @@ const format = (count: number) => count.toLocaleString()
 export default function SendToAIClient({
   queue,
   taxonomies,
-  unavailable
+  unavailable,
+  methods
 }: {
   queue: string
   taxonomies: QueueAITaxonomy[]
   unavailable?: string
+  /** The method choice, or null when only the trained model is offered. */
+  methods?: { default: 'engine' | 'llm'; llmModel: string } | null
 }) {
   const { href, api, workspaceId } = useWorkspacePaths()
   const back = href(`/queue${queue || '?tab=pending'}`)
@@ -30,7 +33,8 @@ export default function SendToAIClient({
   const ready = taxonomies.filter(taxonomy => taxonomy.ready)
   const [taxonomyKeys, setTaxonomyKeys] = useState(() => (ready.length === 1 ? [ready[0]!.key] : []))
   const [skipExisting, setSkipExisting] = useState(true)
-  const request = { queue, taxonomyKeys, skipExisting }
+  const [method, setMethod] = useState<'engine' | 'llm'>(methods?.default ?? 'engine')
+  const request = { queue, taxonomyKeys, skipExisting, method }
 
   function submit<T>(payload: QueueAIRequest) {
     return fetchJson<T>(api('/ai-labeling/jobs/from-queue'), {
@@ -137,6 +141,38 @@ export default function SendToAIClient({
                     <span className="text-gray-700">If unchecked, new results can replace earlier AI suggestions.</span>
                   </span>
                 </label>
+                {methods && (
+                  <fieldset disabled={pending || enqueue.isSuccess} className="space-y-2 border-t border-gray-200 pt-4">
+                    <legend className="mb-2 font-semibold">Method</legend>
+                    {(
+                      [
+                        ['engine', 'Trained model', 'Learns from your labels.'],
+                        [
+                          'llm',
+                          `LLM (${methods.llmModel})`,
+                          "Each record is one call on the workspace's provider key; record text is sent to the provider."
+                        ]
+                      ] as const
+                    ).map(([value, label, help]) => (
+                      <label key={value} className="flex items-start gap-3 text-sm">
+                        <input
+                          type="radio"
+                          name="ai-method"
+                          className={`${choiceClass} mt-0.5`}
+                          checked={method === value}
+                          onChange={() => {
+                            setMethod(value)
+                            clearPreview()
+                          }}
+                        />
+                        <span>
+                          <span className="block font-medium">{label}</span>
+                          <span className="text-gray-700">{help}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
               </div>
 
               <section aria-labelledby="ai-preview" className={`${panelClass} space-y-4 p-5`}>

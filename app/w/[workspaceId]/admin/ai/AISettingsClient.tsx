@@ -9,6 +9,7 @@ import { queryKeys } from '@/lib/query/keys'
 import { useWorkspacePaths } from '@/lib/workspace/urls'
 import { formatRelativeTime } from '@/lib/utils'
 import { buttonClass } from '@/components/ui/styles'
+import SuggestionMethodPanel, { type LLMSettings } from './SuggestionMethodPanel'
 
 type Connection = {
   id: string
@@ -37,6 +38,7 @@ export type AISettings = {
     defaults: JobSettings
     effective: JobSettings
   }
+  llm: LLMSettings
 }
 
 const JOB_SETTING_FIELDS: Array<{ key: JobSettingKey; label: string; help: string; min: number }> = [
@@ -315,6 +317,8 @@ export default function AISettingsClient({ initial, archived }: { initial: AISet
             )}
           </form>
         </section>
+
+        <SuggestionMethodPanel llm={settings.llm} busy={busy} readOnly={readOnly} call={call} />
 
         <section className="p-6 rounded-lg bg-white border border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">Job settings</h2>

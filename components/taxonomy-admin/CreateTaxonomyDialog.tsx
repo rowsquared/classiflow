@@ -54,6 +54,7 @@ export default function CreateTaxonomyDialog({
 }) {
   const [key, setKey] = useState('')
   const [description, setDescription] = useState('')
+  const [aiSubject, setAiSubject] = useState('')
   const [levelNames, setLevelNames] = useState<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
   const [detectedMaxDepth, setDetectedMaxDepth] = useState<number | null>(null)
@@ -100,6 +101,7 @@ export default function CreateTaxonomyDialog({
       const body = new FormData()
       body.append('key', key)
       if (description) body.append('description', description)
+      if (aiSubject) body.append('aiSubject', aiSubject)
       body.append('maxDepth', depth.toString())
       if (Object.keys(levelNames).length > 0) body.append('levelNames', JSON.stringify(levelNames))
       body.append('file', file)
@@ -152,6 +154,24 @@ export default function CreateTaxonomyDialog({
               rows={3}
               className="w-full px-3 py-2 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-gray-900"
             />
+          </div>
+
+          <div>
+            <label htmlFor="taxonomy-ai-subject" className="block text-sm font-medium text-gray-700 mb-2">
+              What is classified (optional)
+            </label>
+            <input
+              id="taxonomy-ai-subject"
+              value={aiSubject}
+              onChange={e => setAiSubject(e.target.value)}
+              maxLength={300}
+              placeholder="the occupation of the person described"
+              aria-describedby="taxonomy-ai-subject-help"
+              className="w-full px-3 py-2 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-gray-900"
+            />
+            <p id="taxonomy-ai-subject-help" className="text-xs text-gray-600 mt-1">
+              Tells LLM suggestions what the records are classified by.
+            </p>
           </div>
 
           <div>

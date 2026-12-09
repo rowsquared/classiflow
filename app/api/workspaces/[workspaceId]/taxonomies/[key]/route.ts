@@ -16,6 +16,7 @@ export const PUT = workspaceRoute<'key'>(['admin'], async (req, { user: actor, p
     const formData = await req.formData()
 
     const description = formData.get('description') as string | null
+    const aiSubject = formData.get('aiSubject') as string | null
     const levelNamesStr = formData.get('levelNames') as string | null
     const file = formData.get('file')
 
@@ -53,6 +54,7 @@ export const PUT = workspaceRoute<'key'>(['admin'], async (req, { user: actor, p
     // Prepare update data
     const updateData: Prisma.TaxonomyUpdateInput = {}
     if (description !== null) updateData.description = description || null
+    if (aiSubject !== null) updateData.aiSubject = aiSubject.trim().slice(0, 300) || null
     if (levelNames !== undefined) updateData.levelNames = levelNames
 
     // Track nodes imported for response

@@ -3,6 +3,7 @@ import { workspaceRoute } from '@/lib/api-auth'
 import { afterCommit, db, scopeWorkspaceId } from '@/lib/workspace/db'
 import { scheduleAIJobs } from '@/lib/ai-job-monitor'
 import { AI_UNAVAILABLE_MESSAGES, connectionForNewJobs, workspaceJobSettings } from '@/lib/ai-connections'
+import { methodForNewJobs } from '@/lib/ai-provider-keys'
 import { currentRequestId } from '@/lib/request-id'
 import { z } from 'zod'
 import { audit } from '@/lib/audit'
@@ -19,7 +20,9 @@ const startSchema = z.object({
   taxonomyKey: z.string(),
   sentenceIds: z.array(z.string().min(1)).min(1).max(20_000).optional(),
   importIds: z.array(z.string().min(1)).min(1).max(1000).optional(),
-  onlyUnsubmitted: z.boolean().optional()
+  onlyUnsubmitted: z.boolean().optional(),
+  // Default: the workspace's default method.
+  method: z.enum(['engine', 'llm']).optional()
 })
 
 const statusSchema = z.enum(['pending', 'processing', 'completed', 'failed', 'cancelled'])
@@ -59,6 +62,13 @@ export const POST = workspaceRoute(['admin'], async (req, { user }) => {
     if ('unavailable' in connection) {
       return NextResponse.json(
         { error: AI_UNAVAILABLE_MESSAGES[connection.unavailable], code: connection.unavailable },
+        { status: 409 }
+      )
+    }
+    const method = await methodForNewJobs(input.method)
+    if ('unavailable' in method) {
+      return NextResponse.json(
+        { error: AI_UNAVAILABLE_MESSAGES[method.unavailable], code: method.unavailable },
         { status: 409 }
       )
     }
@@ -111,7 +121,8 @@ export const POST = workspaceRoute(['admin'], async (req, { user }) => {
         importIds: input.importIds ?? [],
         selectedRecords: input.sentenceIds?.length ?? 0,
         onlyUnsubmitted: input.onlyUnsubmitted ?? false
-      }
+      },
+      method
     })
 
     // Queued; admitted up to the job ceilings once committed (lib/ai-job-monitor.ts).
@@ -122,7 +133,7 @@ export const POST = workspaceRoute(['admin'], async (req, { user }) => {
       action: 'ai.labeling_started',
       entityType: 'taxonomy',
       entityId: taxonomy.id,
-      payload: { key: taxonomy.key, jobs: jobs.length, records: allSentenceIds.length }
+      payload: { key: taxonomy.key, jobs: jobs.length, records: allSentenceIds.length, method: method.method }
     })
     return NextResponse.json({ ok: true, jobs, totalJobs: jobs.length })
   } catch (error: unknown) {

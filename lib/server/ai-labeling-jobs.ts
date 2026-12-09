@@ -1,5 +1,6 @@
 import 'server-only'
 import type { Prisma } from '@/lib/generated/prisma/client'
+import type { JobMethod } from '@/lib/ai-provider-keys'
 import { requestLogger } from '@/lib/logger'
 import { db } from '@/lib/workspace/db'
 
@@ -26,7 +27,8 @@ export async function createLabelingJobs({
   sentenceIds,
   batchSize,
   requestId,
-  filterCriteria
+  filterCriteria,
+  method = { method: 'engine', llmBackend: null, providerKeyId: null }
 }: {
   workspaceId: string
   actorId: string
@@ -36,6 +38,8 @@ export async function createLabelingJobs({
   batchSize: number
   requestId: string | null
   filterCriteria: Prisma.InputJsonObject
+  /** From methodForNewJobs(); every job of the request runs with it. */
+  method?: JobMethod
 }) {
   const jobs = []
   for (let start = 0; start < sentenceIds.length; start += batchSize) {
@@ -50,7 +54,10 @@ export async function createLabelingJobs({
         batchSize,
         connectionVersionId,
         requestId,
-        filterCriteria
+        filterCriteria,
+        method: method.method,
+        llmBackend: method.llmBackend,
+        providerKeyId: method.providerKeyId
       },
       include: {
         taxonomy: { select: { key: true } },
@@ -70,7 +77,13 @@ export async function createLabelingJobs({
     jobs.push(job)
   }
   ;(await requestLogger()).info(
-    { jobs: jobs.length, taxonomy: jobs[0]?.taxonomy.key, records: sentenceIds.length, batchSize },
+    {
+      jobs: jobs.length,
+      taxonomy: jobs[0]?.taxonomy.key,
+      records: sentenceIds.length,
+      batchSize,
+      method: method.method
+    },
     'Created AI labeling jobs'
   )
   return jobs

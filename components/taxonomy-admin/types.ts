@@ -2,6 +2,8 @@ export type Taxonomy = {
   id: string
   key: string
   description: string | null
+  /** What the taxonomy classifies, for LLM prompts. */
+  aiSubject: string | null
   levelNames: Record<string, string> | null
   maxDepth: number
   isActive: boolean

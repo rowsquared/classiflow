@@ -48,6 +48,7 @@ export default defineConfig({
       AI_SOURCE_SLUG: 'ai',
       AI_CREDENTIALS_KEYS: 'e2e:MlYB0Tmfes0OCnkWHxv/4MwbwWkWUTFZAj7YUvaDDcg=',
       AI_ALLOW_PRIVATE_ENDPOINTS: 'true',
+      AI_LLM_METHODS: 'true',
       AI_JOB_POLL_INTERVAL_MS: '100',
       // Mail on, sent to the journeys' local webhook.
       N8N_EMAIL_WEBHOOK_SECRET: 'e2e-only-mail-secret',

@@ -127,6 +127,7 @@ test('AI jobs and AI settings', async ({ page }) => {
 
   await page.goto(pagePath('/admin/ai'))
   await expect(page.getByRole('heading', { name: 'AI suggestions and learning' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Suggestion method' })).toBeVisible()
   await expectAccessible(page, 'ai settings')
 })
 

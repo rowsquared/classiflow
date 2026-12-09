@@ -4,6 +4,7 @@ import { requirePageSession } from '@/lib/server/page-user'
 import { listAccessibleWorkspaces } from '@/lib/server/workspaces'
 import { aiDeployment, listEndpoints } from '@/lib/ai-connections'
 import { asJson } from '@/lib/server/json'
+import { aiLLMMethodsEnabled } from '@/lib/constants'
 import AIEndpointsPanel from '@/app/workspaces/AIEndpointsPanel'
 export default async function AIServicesPage() {
   const user = await requirePageSession()
@@ -19,6 +20,7 @@ export default async function AIServicesPage() {
         <AIEndpointsPanel
           initialEndpoints={asJson(endpoints)}
           deployment={aiDeployment()}
+          llmOffered={aiLLMMethodsEnabled()}
           workspaces={workspaces.map(w => ({ id: w.id, name: w.name }))}
         />
       </div>

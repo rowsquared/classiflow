@@ -422,6 +422,26 @@ describe('AI job monitor against a stub service', () => {
     ])
   })
 
+  it('records the method on stored suggestions', async () => {
+    const [a] = await createSentences(1)
+    statusReply = completedWith([{ sentenceId: a.id, annotations: [{ level: 1, nodeCode: '01', confidence: 0.9 }] }])
+    const job = await labelingJob([a.id])
+    await run()
+    expect((await settle(job.id)).status).toBe('completed')
+    const rows = await prisma.sentenceAISuggestion.findMany()
+    expect(rows.map(r => [r.method, r.model])).toEqual([['engine', null]])
+  })
+
+  it('fails an LLM job without sending it while Taxomind cannot run LLM through /label', async () => {
+    const [a] = await createSentences(1)
+    const job = await labelingJob([a.id], { method: 'llm', llmBackend: 'haiku' })
+    await run()
+    const done = await settle(job.id)
+    expect(done.status).toBe('failed')
+    expect(done.errorMessage).toContain('does not support LLM labeling yet')
+    expect(started).toHaveLength(0)
+  })
+
   it('keeps codes as strings: leading zeros and the unknown codes', async () => {
     const [a, b] = await createSentences(2)
     statusReply = completedWith([

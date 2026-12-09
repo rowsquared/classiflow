@@ -2,6 +2,7 @@ import 'server-only'
 import { createHash, randomUUID } from 'node:crypto'
 import type { CurrentUser } from '@/lib/api-auth'
 import { AI_UNAVAILABLE_MESSAGES, connectionForNewJobs, workspaceJobSettings } from '@/lib/ai-connections'
+import { methodForNewJobs, workspaceLLMSettings } from '@/lib/ai-provider-keys'
 import { scheduleAIJobs } from '@/lib/ai-job-monitor'
 import { lockSentences } from '@/lib/annotation-status'
 import { audit } from '@/lib/audit'
@@ -73,8 +74,27 @@ async function availableTaxonomies(keys?: string[]): Promise<TaxonomyOptions | {
 
 export async function getQueueAIOptions() {
   const options = await availableTaxonomies()
-  if ('unavailable' in options) return { unavailable: options.unavailable, taxonomies: [] }
-  return { taxonomies: options.taxonomies.map(({ key, syncId }) => ({ key, ready: syncId !== null })) }
+  if ('unavailable' in options) return { unavailable: options.unavailable, taxonomies: [], methods: null }
+  return {
+    taxonomies: options.taxonomies.map(({ key, syncId }) => ({ key, ready: syncId !== null })),
+    methods: await methodOptions()
+  }
+}
+
+/** The method choice for a run, or null when only the trained model is offered. */
+export async function methodOptions() {
+  const llm = await workspaceLLMSettings()
+  if (!llm.available) return null
+  return {
+    default: llm.defaultMethod,
+    llmModel: llm.backends.find(b => b.name === llm.backend)?.label ?? llm.backend
+  }
+}
+
+async function jobMethod(requested: QueueAIRequest['method']) {
+  const method = await methodForNewJobs(requested)
+  if ('unavailable' in method) throw new QueueAIError(AI_UNAVAILABLE_MESSAGES[method.unavailable], 409)
+  return method
 }
 
 async function readyTaxonomies(keys: string[]) {
@@ -142,7 +162,9 @@ export async function queueAIJobs(user: CurrentUser, request: QueueAIRequest): P
   if (filterError) throw new QueueAIError(filterError, 400)
 
   const id = confirmation?.id ?? randomUUID()
-  const requestHash = digest([user.workspaceId, user.id, id, params.toString(), keys, skipExisting])
+  // The resolved method: a preview made for one method cannot confirm another.
+  const method = await jobMethod(request.method)
+  const requestHash = digest([user.workspaceId, user.id, id, params.toString(), keys, skipExisting, method.method])
   if (confirmation) {
     await db().$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('classiflow.queue-ai.' || ${id}))`
     const receipt = await db().auditLog.findFirst({
@@ -198,6 +220,7 @@ export async function queueAIJobs(user: CurrentUser, request: QueueAIRequest): P
   const fingerprint = digest([
     requestHash,
     options.connectionId,
+    method,
     plan.batchSize,
     plan.matched,
     plan.protected,
@@ -217,7 +240,8 @@ export async function queueAIJobs(user: CurrentUser, request: QueueAIRequest): P
       sentenceIds: item.ids,
       batchSize: plan.batchSize,
       requestId,
-      filterCriteria: { selection: 'queue', skipExisting }
+      filterCriteria: { selection: 'queue', skipExisting },
+      method
     })
   }
   const result = {

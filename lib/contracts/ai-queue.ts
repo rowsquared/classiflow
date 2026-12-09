@@ -4,6 +4,8 @@ export const queueAIRequest = z.object({
   queue: z.string().max(10_000),
   taxonomyKeys: z.array(z.string().min(1)).min(1).max(3),
   skipExisting: z.boolean(),
+  // Default: the workspace's default method.
+  method: z.enum(['engine', 'llm']).optional(),
   confirmation: z.object({ id: z.uuid(), fingerprint: z.hash('sha256') }).optional()
 })
 

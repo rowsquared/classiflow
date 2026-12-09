@@ -29,6 +29,7 @@ export default function EditTaxonomyDialog({
   onMessage: (message: Message | null) => void
 }) {
   const [description, setDescription] = useState(taxonomy.description || '')
+  const [aiSubject, setAiSubject] = useState(taxonomy.aiSubject || '')
   const [maxDepth, setMaxDepth] = useState(taxonomy.maxDepth)
   const [levelNames, setLevelNames] = useState<Record<string, string>>(taxonomy.levelNames || {})
   const [file, setFile] = useState<File | null>(null)
@@ -41,6 +42,7 @@ export default function EditTaxonomyDialog({
     try {
       const body = new FormData()
       body.append('description', description)
+      body.append('aiSubject', aiSubject)
       body.append('levelNames', JSON.stringify(levelNames))
       if (file) body.append('file', file)
       if (confirmOrphans) body.append('confirmOrphans', 'true')
@@ -100,6 +102,24 @@ export default function EditTaxonomyDialog({
               rows={3}
               className="w-full px-3 py-2 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-gray-900"
             />
+          </div>
+
+          <div>
+            <label htmlFor="edit-taxonomy-ai-subject" className="block text-sm font-medium text-gray-700 mb-2">
+              What is classified (optional)
+            </label>
+            <input
+              id="edit-taxonomy-ai-subject"
+              value={aiSubject}
+              onChange={e => setAiSubject(e.target.value)}
+              maxLength={300}
+              placeholder="the occupation of the person described"
+              aria-describedby="edit-taxonomy-ai-subject-help"
+              className="w-full px-3 py-2 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-gray-900"
+            />
+            <p id="edit-taxonomy-ai-subject-help" className="text-xs text-gray-600 mt-1">
+              Tells LLM suggestions what the records are classified by.
+            </p>
           </div>
 
           <div>

@@ -3,6 +3,8 @@ import type { User, Workspace } from '@/lib/generated/prisma/client'
 import { decryptCredential, deploymentKeyring, providerKeyAad } from '@/lib/ai-credentials'
 import {
   createAIConnection,
+  createSentences,
+  createTaxonomy,
   createUser,
   createWorkspace,
   params,
@@ -17,6 +19,13 @@ import {
 import * as endpointRoute from '@/app/api/ai-endpoints/[endpointId]/route'
 import * as settingsRoute from '@/app/api/workspaces/[workspaceId]/ai-settings/route'
 import * as keyRoute from '@/app/api/workspaces/[workspaceId]/ai-settings/llm-key/route'
+import * as jobsRoute from '@/app/api/workspaces/[workspaceId]/ai-labeling/jobs/route'
+
+// Jobs stay queued: these tests look at what job creation records, not at the monitor.
+vi.mock('@/lib/ai-job-monitor', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/ai-job-monitor')>()),
+  scheduleAIJobs: vi.fn()
+}))
 
 // LLM suggestions (docs/taxomind-llm-methods.md, Phase 1): the workspace's
 // write-only LLM provider key, the platform switch per endpoint, the deployment
@@ -198,5 +207,55 @@ describe('endpoint LLM switch', () => {
     )
     const body = await (await allowLLM(endpointId, true)).json()
     expect(body.endpoint).toMatchObject({ allWorkspaces: false, workspaceIds: [ws.id], llmAllowed: true })
+  })
+})
+
+describe('method on labeling jobs', () => {
+  async function readyForLLM() {
+    const endpointId = await connectedEndpoint()
+    signInAs(platform)
+    await allowLLM(endpointId, true)
+    signInAs(admin)
+    await setKey({ provider: 'anthropic', key: KEY })
+    const taxonomy = await createTaxonomy()
+    const sentences = await createSentences(2)
+    return { taxonomy, sentenceIds: sentences.map(s => s.id) }
+  }
+  const start = (body: unknown) => jobsRoute.POST(request('/x', { method: 'POST', body }), params())
+
+  it('records the workspace default, or the requested method with its model and key version', async () => {
+    const { taxonomy, sentenceIds } = await readyForLLM()
+    expect((await start({ taxonomyKey: taxonomy.key, sentenceIds: [sentenceIds[0]] })).status).toBe(200)
+    await put({ llmBackend: 'sonnet' })
+    expect((await start({ taxonomyKey: taxonomy.key, sentenceIds: [sentenceIds[1]], method: 'llm' })).status).toBe(200)
+
+    const key = await prisma.aIProviderKey.findFirstOrThrow({ where: { workspaceId: ws.id } })
+    const jobs = await prisma.aILabelingJob.findMany({ orderBy: { startedAt: 'asc' } })
+    expect(jobs.map(j => [j.method, j.llmBackend, j.providerKeyId])).toEqual([
+      ['engine', null, null],
+      ['llm', 'sonnet', key.id]
+    ])
+    const audits = await prisma.auditLog.findMany({ where: { action: 'ai.labeling_started' } })
+    expect(audits.map(a => (a.payload as { method: string }).method)).toEqual(['engine', 'llm'])
+  })
+
+  it('keeps the key of a queued LLM job when the key is replaced', async () => {
+    const { taxonomy, sentenceIds } = await readyForLLM()
+    await start({ taxonomyKey: taxonomy.key, sentenceIds, method: 'llm' })
+    await setKey({ provider: 'anthropic', key: `${KEY}-2nd1` })
+    const rows = await prisma.aIProviderKey.findMany({ orderBy: { version: 'asc' } })
+    expect(rows.map(r => [r.version, r.retiredAt !== null, r.credential !== null])).toEqual([
+      [1, true, true],
+      [2, false, true]
+    ])
+  })
+
+  it('refuses LLM jobs while LLM is unavailable', async () => {
+    const { taxonomy, sentenceIds } = await readyForLLM()
+    process.env.AI_LLM_METHODS = 'false'
+    const res = await start({ taxonomyKey: taxonomy.key, sentenceIds, method: 'llm' })
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('llm_disabled')
+    expect(await prisma.aILabelingJob.count()).toBe(0)
   })
 })

@@ -27,6 +27,7 @@ export const POST = workspaceRoute(['admin'], async (req, { user: actor }) => {
 
     const key = formData.get('key') as string
     const description = formData.get('description') as string | null
+    const aiSubject = (formData.get('aiSubject') as string | null)?.trim().slice(0, 300) || null
     const maxDepth = parseInt(formData.get('maxDepth') as string)
     const levelNamesStr = formData.get('levelNames') as string | null
     const file = formData.get('file')
@@ -124,6 +125,7 @@ export const POST = workspaceRoute(['admin'], async (req, { user: actor }) => {
           workspaceId: actor.workspaceId,
           key,
           description: description || null,
+          aiSubject,
           maxDepth,
           levelNames: levelNames || undefined
         }

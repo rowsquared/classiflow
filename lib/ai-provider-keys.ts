@@ -5,6 +5,7 @@ import { db, scopeWorkspaceId, withWorkspace } from '@/lib/workspace/db'
 import { aiLLMMethodsEnabled } from '@/lib/constants'
 import { decryptCredential, encryptCredential, providerKeyAad } from '@/lib/ai-credentials'
 import {
+  AI_UNAVAILABLE_MESSAGES,
   ConnectionInputError,
   activeVersion,
   activeVersionProblem,
@@ -162,6 +163,7 @@ export async function workspaceLLMSettings() {
     /** New LLM jobs can start now. */
     available: problem === null,
     reason: problem,
+    reasonMessage: problem ? AI_UNAVAILABLE_MESSAGES[problem] : null,
     allowedByEndpoint,
     key: key ? keySummary(key) : null,
     defaultMethod: workspace.aiDefaultMethod,

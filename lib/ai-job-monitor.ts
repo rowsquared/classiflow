@@ -130,6 +130,8 @@ type JobRecord = {
   requestId: string | null
   totalSentences: number | null
   taxonomy: { id: string; key: string }
+  /** Labeling jobs: trained engine or LLM (docs/taxomind-llm-methods.md). */
+  method?: 'engine' | 'llm'
 }
 
 async function loadJobRecord(workspaceId: string, jobId: string, kind: JobKind): Promise<JobRecord | null> {
@@ -150,7 +152,8 @@ async function loadJobRecord(workspaceId: string, jobId: string, kind: JobKind):
       return job && { ...job, totalSentences: null }
     }
     const args = { where: { id: jobId }, select: { ...select, totalSentences: true } }
-    return kind === 'learning' ? db().aILearningJob.findUnique(args) : db().aILabelingJob.findUnique(args)
+    if (kind === 'learning') return db().aILearningJob.findUnique(args)
+    return db().aILabelingJob.findUnique({ ...args, select: { ...args.select, method: true } })
   })
 }
 
@@ -353,7 +356,15 @@ const sentenceFields = {
   fieldMapping: true
 } as const
 
+/**
+ * Taxomind runs its LLM method only through /classify so far; /label always
+ * uses the engine (rowsquared/taxomind#1). Until it supports `method`, an LLM
+ * job fails instead of silently running the engine.
+ */
+export const LLM_LABELING_UNSUPPORTED = 'This AI service does not support LLM labeling yet'
+
 async function startLabeling(job: JobRecord, client: TaxomindClient, namespace: string): Promise<string> {
+  if (job.method === 'llm') throw new Error(LLM_LABELING_UNSUPPORTED)
   const inputs = await withWorkspace(job.workspaceId, () =>
     db().aILabelingJobInput.findMany({
       where: { jobId: job.id },
@@ -711,6 +722,10 @@ async function storeLabelingResults(
   result: unknown
 ) {
   const inputs = await tx.aILabelingJobInput.findMany({ where: { jobId }, select: { sentenceId: true } })
+  const job = await tx.aILabelingJob.findUniqueOrThrow({
+    where: { id: jobId },
+    select: { method: true, llmBackend: true }
+  })
   const { bySentence, rejected, serviceErrors } = parseLabelingResults(
     result,
     inputs.map(i => i.sentenceId)
@@ -751,7 +766,9 @@ async function storeLabelingResults(
         taxonomyId,
         level: s.level,
         nodeCode: s.nodeCode,
-        confidenceScore: s.confidence
+        confidenceScore: s.confidence,
+        method: job.method,
+        model: job.llmBackend
       }))
     )
   }
