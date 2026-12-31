@@ -303,7 +303,7 @@ export default function QueuePageClient({
 
   const handleSendSelectedToAI = async () => {
     if (selectedIds.size === 0) {
-      addToast('error', 'Select at least one sentence.')
+      addToast('error', 'Select at least one record.')
       return
     }
 
@@ -363,8 +363,9 @@ export default function QueuePageClient({
       }
 
       setSelectedIds(NO_SELECTION)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.aiJobs(workspaceId) })
     } catch (error) {
-      console.error('Failed to send sentences to AI:', error)
+      console.error('Failed to send records to AI:', error)
       addToast('error', error instanceof Error ? error.message : 'Failed to send to AI')
     } finally {
       setSendingToAI(false)
@@ -501,9 +502,34 @@ export default function QueuePageClient({
                 <p className="mt-2">Loading records…</p>
               </div>
             ) : queue?.sentences.length === 0 ? (
-              <div className="p-12 text-center text-gray-500">
-                <p className="text-lg">No records found</p>
-                <p className="text-sm mt-1">Try adjusting your filters or search query</p>
+              <div className="p-12 text-center text-gray-600">
+                {url.q || activeFilterCount > 0 ? (
+                  <>
+                    <p className="text-lg">No records found</p>
+                    <p className="text-sm mt-1">No record matches this search and these filters.</p>
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className={buttonClass('secondary', 'md', 'mt-4')}
+                    >
+                      Clear search and filters
+                    </button>
+                  </>
+                ) : activeTab !== 'all' ? (
+                  <p className="text-lg">No {activeTab} records</p>
+                ) : isAdmin ? (
+                  <>
+                    <p className="text-lg">No records yet</p>
+                    <Link href={href('/admin/sentences')} className={buttonClass('secondary', 'md', 'mt-4')}>
+                      Import records
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-lg">No records yet</p>
+                    <p className="text-sm mt-1">Records appear here once they are assigned to you or your team.</p>
+                  </>
+                )}
               </div>
             ) : (
               <>
@@ -543,7 +569,7 @@ export default function QueuePageClient({
                     </tr>
                   </thead>
                   <tbody>
-                    {queue?.sentences.map((sentence, index) => (
+                    {queue?.sentences.map(sentence => (
                       <SentenceRow
                         key={sentence.id}
                         sentence={sentence}
@@ -557,7 +583,6 @@ export default function QueuePageClient({
                         labelWidthClass={labelWidthClass}
                         taxonomies={taxonomies}
                         sentenceIds={queue.sentences.map(s => s.id)}
-                        currentIndex={index}
                       />
                     ))}
                   </tbody>
@@ -627,7 +652,7 @@ export default function QueuePageClient({
                         className={buttonClass('secondary')}
                         title={
                           unsyncedTaxonomies.length > 0
-                            ? 'Sync all taxonomies with AI before sending sentences.'
+                            ? 'Sync all taxonomies with AI before sending records.'
                             : 'Send selected records to AI for all active taxonomies'
                         }
                       >

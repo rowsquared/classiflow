@@ -75,9 +75,12 @@ Browser: React client components
   page). Use `history: 'push'`
   for deliberate view changes (tab, filters, page), the default replace for
   typing.
+- **Titles:** every page exports `metadata.title` (the root layout adds
+  “– classiflow”); a client page gets it from a small `layout.tsx` beside it.
 - **Widgets:** Radix primitives. `components/ui/Combobox.tsx` (searchable
   single choice, ARIA combobox on a Radix popover) for user, label and other
-  pickers; Radix `DropdownMenu` for menus; `components/Modal.tsx` for dialogs;
+  pickers; Radix `DropdownMenu` for menus; `components/Modal.tsx` for dialogs,
+  `components/ConfirmDialog.tsx` before discarding work or hard-to-undo actions;
   native `<select>` with a `<label>` where search is not needed. Keep the teal
   theme (`indigo-*` is teal; white text needs `indigo-600` or darker).
 - **Look (rowsquared design system):** square corners (the theme sets every

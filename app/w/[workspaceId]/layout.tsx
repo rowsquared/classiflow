@@ -4,6 +4,7 @@ import SkipToContent from '@/components/SkipToContent'
 import { WorkspaceProvider } from '@/components/WorkspaceProvider'
 import QueryProvider from '@/components/QueryProvider'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
+import { aiLLMMethodsEnabled } from '@/lib/constants'
 import { prisma } from '@/lib/prisma'
 import { requirePageUser } from '@/lib/server/page-user'
 import { touchLastSeen } from '@/lib/last-seen'
@@ -35,7 +36,8 @@ export default async function WorkspaceLayout({
         name: workspace.name,
         role: user.role,
         authority: user.authority,
-        archived: user.archived
+        archived: user.archived,
+        llmOffered: aiLLMMethodsEnabled()
       }}
     >
       <QueryProvider key={`${workspaceId}:${user.id}:${user.role}`} userId={user.id}>

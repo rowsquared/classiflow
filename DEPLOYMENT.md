@@ -128,8 +128,9 @@ usable token, and the keys alone hold no data:
   Remove the old key and restart. (The script runs as the schema owner, which
   sees every workspace's connections and LLM keys, and re-encrypts both; it
   never prints a token.)
-- A connection version that was replaced keeps its token only while jobs that
-  started with it are running; the next settings change erases it.
+- A connection version or LLM key that was replaced keeps its secret only
+  while jobs that started with it are queued or running; it is erased when the
+  last of them ends.
 - Taxomind services must be approved by a platform admin (AI services page)
   before a workspace can use them. New approvals in production require public
   HTTPS URLs unless `AI_ALLOW_PRIVATE_ENDPOINTS` is enabled. This checks URL

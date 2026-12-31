@@ -2,7 +2,7 @@ import 'server-only'
 import { prisma } from '@/lib/prisma'
 import type { Role, SessionUser, CurrentUser } from '@/lib/api-auth'
 import { afterCommit, db, withWorkspace } from '@/lib/workspace/db'
-import { cancelExternalJob } from '@/lib/ai-job-monitor'
+import { finishCancelledJobs } from '@/lib/ai-job-monitor'
 import { lockLearningTaxonomy, settleLearningRun } from '@/lib/server/ai-learning'
 import { currentRequestId } from '@/lib/request-id'
 import { auditInTransaction, audit } from '@/lib/audit'
@@ -176,20 +176,16 @@ export async function setWorkspaceStatus(workspaceId: string, status: 'active' |
     await db().aITaxonomySyncJob.updateMany({ where: active, data: cancelled })
     for (const id of trainingTaxonomies) await settleLearningRun(id)
 
-    const external = [
+    const jobs = [
       ...labeling.map(job => ({ kind: 'labeling' as const, ...job })),
       ...learning.map(job => ({ kind: 'learning' as const, ...job })),
       ...sync.map(job => ({ kind: 'sync' as const, ...job }))
-    ].flatMap(job => (job.externalJobId ? [{ ...job, externalJobId: job.externalJobId }] : []))
-    if (external.length > 0) {
+    ]
+    if (jobs.length > 0) {
       const requestId = await currentRequestId()
-      afterCommit(() => {
-        for (const job of external) {
-          void cancelExternalJob(workspaceId, job.kind, job.externalJobId, job.connectionVersionId, requestId)
-        }
-      })
+      afterCommit(() => void finishCancelledJobs(workspaceId, jobs, requestId))
     }
-    return labeling.length + learning.length + sync.length
+    return jobs.length
   })
 }
 

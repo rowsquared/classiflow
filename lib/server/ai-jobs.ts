@@ -1,6 +1,6 @@
 import 'server-only'
 import { afterCommit, db } from '@/lib/workspace/db'
-import { cancelExternalJob, scheduleAIJobs, type JobKind } from '@/lib/ai-job-monitor'
+import { finishCancelledJobs, scheduleAIJobs, type JobKind } from '@/lib/ai-job-monitor'
 import { lockLearningTaxonomy, settleLearningRun } from '@/lib/server/ai-learning'
 import { currentRequestId } from '@/lib/request-id'
 import type { AILabelingJobStatus } from '@/lib/generated/prisma/client'
@@ -182,10 +182,8 @@ export async function cancelAIJob(
   afterCommit(scheduleAIJobs)
 
   const { externalJobId, connectionVersionId, workspaceId } = cancelled
-  if (externalJobId) {
-    const requestId = await currentRequestId()
-    afterCommit(() => void cancelExternalJob(workspaceId, kind, externalJobId, connectionVersionId, requestId))
-  }
+  const requestId = externalJobId ? await currentRequestId() : null
+  afterCommit(() => void finishCancelledJobs(workspaceId, [{ kind, externalJobId, connectionVersionId }], requestId))
   return { status, changed: true }
 }
 

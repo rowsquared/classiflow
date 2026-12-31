@@ -7,6 +7,8 @@ import { requirePageUser } from '@/lib/server/page-user'
 import { withWorkspace } from '@/lib/workspace/db'
 import DistributeWorkClient from './DistributeWorkClient'
 
+export const metadata = { title: 'Distribute work' }
+
 export default async function DistributeWorkPage({
   params,
   searchParams

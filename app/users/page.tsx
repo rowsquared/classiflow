@@ -10,6 +10,8 @@ import { loadUsersSearchParams } from '@/lib/users-url'
 import LoadError from '@/components/LoadError'
 import { logError } from '@/lib/logger'
 
+export const metadata = { title: 'Users' }
+
 export default async function UsersPage({
   searchParams
 }: {

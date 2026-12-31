@@ -15,6 +15,7 @@ import {
   DOUBLE_FILTER_LABELS
 } from '@/lib/queue-url'
 import Combobox, { type ComboboxOption } from '@/components/ui/Combobox'
+import { useLLMOffered } from '@/components/WorkspaceProvider'
 import { badgeClass, buttonClass } from '@/components/ui/styles'
 import { userDisplayName } from '@/lib/user-display'
 
@@ -93,6 +94,7 @@ export default function FilterPanel({
 }: FilterPanelProps) {
   const id = useId()
   const { workspaceId, api } = useWorkspacePaths()
+  const llmOffered = useLLMOffered()
   // The parent remounts the panel (key) when the applied filters change, so the
   // draft starts from them without syncing state in an effect.
   const [draft, setDraft] = useState<QueueFilterValues>(filters)
@@ -455,21 +457,23 @@ export default function FilterPanel({
                 <option value="false">No suggestion</option>
               </select>
             </div>
-            <div>
-              <label htmlFor={`${id}-ai-method`} className="text-xs text-gray-600 block mb-1">
-                Suggestion method
-              </label>
-              <select
-                id={`${id}-ai-method`}
-                value={draft.aiMethod ?? ''}
-                onChange={e => set('aiMethod', e.target.value || null)}
-                className={`${fieldBaseClasses} ${getFieldClasses(Boolean(draft.aiMethod))}`}
-              >
-                <option value="">Any</option>
-                <option value="engine">Trained model</option>
-                <option value="llm">LLM</option>
-              </select>
-            </div>
+            {(llmOffered || draft.aiMethod) && (
+              <div>
+                <label htmlFor={`${id}-ai-method`} className="text-xs text-gray-600 block mb-1">
+                  Suggestion method
+                </label>
+                <select
+                  id={`${id}-ai-method`}
+                  value={draft.aiMethod ?? ''}
+                  onChange={e => set('aiMethod', e.target.value || null)}
+                  className={`${fieldBaseClasses} ${getFieldClasses(Boolean(draft.aiMethod))}`}
+                >
+                  <option value="">Any</option>
+                  <option value="engine">Trained model</option>
+                  <option value="llm">LLM</option>
+                </select>
+              </div>
+            )}
             <fieldset>
               <legend className="text-xs text-gray-600 block mb-1">Confidence range</legend>
               <div className="grid grid-cols-2 gap-2">

@@ -93,6 +93,7 @@ services:
       AI_JOB_POLL_INTERVAL_MS: ${AI_JOB_POLL_INTERVAL_MS:-}
       AI_JOB_POLL_TIMEOUT_MS: ${AI_JOB_POLL_TIMEOUT_MS:-}
       AI_SOURCE_SLUG: ${AI_SOURCE_SLUG:-}
+      AI_LLM_METHODS: ${AI_LLM_METHODS:-false}
 
       # Logs and traces (ENV_SETUP.md "Logs and traces"); tracing is off
       # unless an OTLP endpoint is set.

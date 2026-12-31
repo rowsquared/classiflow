@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
+import { useLLMOffered } from '@/components/WorkspaceProvider'
 import { formatDate, formatRelativeTime } from '@/lib/utils'
 import { workspaceApi } from '@/lib/workspace/urls'
 import { fetchJson } from '@/lib/query/fetch'
@@ -43,6 +44,7 @@ export default function TaxonomyCard({
   onMessage,
   onJobStarted
 }: Props) {
+  const llmOffered = useLLMOffered()
   const synced = taxonomy.lastAISyncStatus === 'completed'
   const startJob = useMutation({
     mutationFn: ({ path, init }: { path: string; init: RequestInit }) =>
@@ -145,7 +147,7 @@ export default function TaxonomyCard({
                 <strong>{(taxonomy.newAnnotationsSinceLastLearning ?? 0).toLocaleString()}</strong> /{' '}
                 {learningThreshold.toLocaleString()} new annotations
               </p>
-              <p className="text-xs text-gray-600 mt-1">Improves the trained model only.</p>
+              {llmOffered && <p className="text-xs text-gray-600 mt-1">Improves the trained model only.</p>}
             </div>
           </div>
         </div>

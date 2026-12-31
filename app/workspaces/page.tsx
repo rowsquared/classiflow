@@ -5,6 +5,9 @@ import WorkspacesClient from './WorkspacesClient'
 import LoadError from '@/components/LoadError'
 import { logError } from '@/lib/logger'
 import { asJson } from '@/lib/server/json'
+
+export const metadata = { title: 'Workspaces' }
+
 export default async function WorkspacesPage() {
   const user = await requirePageSession()
   let workspaces

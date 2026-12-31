@@ -66,7 +66,11 @@ export default function LoginClient({ mailEnabled, next }: Props) {
         setError(
           signInError.status === 429
             ? 'Too many sign-in attempts. Please wait a minute and try again.'
-            : 'Invalid email or password'
+            : signInError.code === 'BANNED_USER'
+              ? 'This account is disabled. Ask an administrator.'
+              : signInError.status >= 500
+                ? 'The server could not sign you in right now. Please try again in a moment.'
+                : 'Invalid email or password'
         )
         setLoading(false)
         return
@@ -262,7 +266,9 @@ export default function LoginClient({ mailEnabled, next }: Props) {
 
           {/* Error message */}
           {error && (
-            <div className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">{error}</div>
+            <div role="alert" className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+              {error}
+            </div>
           )}
 
           {secondStep ? (
@@ -314,6 +320,9 @@ export default function LoginClient({ mailEnabled, next }: Props) {
                 <input
                   id="email"
                   type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   required
@@ -329,6 +338,7 @@ export default function LoginClient({ mailEnabled, next }: Props) {
                 <input
                   id="password"
                   type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   required

@@ -123,6 +123,35 @@ describe('taxonomy CSV lifecycle', () => {
     expect(await prisma.taxonomyNode.count()).toBe(2)
   })
 
+  it('replaces a taxonomy with more codes than a query can take as parameters', async () => {
+    await createTaxonomy()
+    const taxonomy = await prisma.taxonomy.findFirstOrThrow({ where: { key: 'occ' } })
+    const [r] = await createSentences(1)
+    await inWorkspace(() =>
+      db().sentenceAnnotation.create({
+        data: {
+          workspaceId: wsId(),
+          sentenceId: r.id,
+          taxonomyId: taxonomy.id,
+          level: 1,
+          nodeCode: '01',
+          source: 'user'
+        }
+      })
+    )
+    const large = (first: string) =>
+      `id,label,parent_id,level\n${first},Group,,1\n` +
+      Array.from({ length: 33_000 }, (_, i) => `n${i},Label,,1`).join('\n')
+    const put = (csv: string) =>
+      taxonomyRoute.PUT(multipart('/api/taxonomies/occ', 'PUT', {}, csv), params({ key: 'occ' }))
+
+    const refused = await put(large('02'))
+    expect(refused.status).toBe(409)
+    expect((await refused.json()).error).toContain('1 human label(s) and 0 AI suggestion(s) still use (e.g. 01)')
+    expect((await put(large('01'))).status).toBe(200)
+    expect(await prisma.taxonomyNode.count()).toBe(33_001)
+  }, 60_000)
+
   it('incremental import adds under existing parents and updates leaves', async () => {
     await createTaxonomy()
     const add = (csv: string, dry: boolean) =>
@@ -332,6 +361,12 @@ describe('record import and export', () => {
     const raw = await exportRoute.GET(request('/api/export?formulaSafe=false'), params())
     const [h2, r2] = parse(await raw.text()) as [string[], string[]]
     expect(r2[h2.indexOf('support_region')]).toBe('=SUM(1)')
+
+    const bytes = async (path: string) =>
+      new Uint8Array(await (await exportRoute.GET(request(path), params())).arrayBuffer())
+    const excel = await bytes('/api/export?bom=true')
+    expect([...excel.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    expect(excel.slice(3)).toEqual(await bytes('/api/export'))
   })
 
   it('exports large sets completely, in import order, with columns from every import', async () => {

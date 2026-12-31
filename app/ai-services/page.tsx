@@ -6,6 +6,9 @@ import { aiDeployment, listEndpoints } from '@/lib/ai-connections'
 import { asJson } from '@/lib/server/json'
 import { aiLLMMethodsEnabled } from '@/lib/constants'
 import AIEndpointsPanel from '@/app/workspaces/AIEndpointsPanel'
+
+export const metadata = { title: 'AI services' }
+
 export default async function AIServicesPage() {
   const user = await requirePageSession()
   if (user.platformRole !== 'admin') notFound()

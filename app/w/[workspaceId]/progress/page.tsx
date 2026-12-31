@@ -22,6 +22,9 @@ import ProgressDashboard, { type InitialReports } from '@/components/progress/Pr
  * (a refused selector, an invalid range) starts empty and shows its error
  * from the client's own request.
  */
+
+export const metadata = { title: 'Progress' }
+
 export default async function ProgressPage({
   params,
   searchParams

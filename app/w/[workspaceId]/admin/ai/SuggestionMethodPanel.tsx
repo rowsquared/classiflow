@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import { buttonClass } from '@/components/ui/styles'
 import { formatRelativeTime } from '@/lib/utils'
 
@@ -41,6 +42,7 @@ export default function SuggestionMethodPanel({
 }) {
   const [provider, setProvider] = useState(llm.providers[0]?.name ?? 'anthropic')
   const [key, setKey] = useState('')
+  const [removing, setRemoving] = useState(false)
   if (!llm.offered) return null
 
   const providerLabel = (name: string) => llm.providers.find(p => p.name === name)?.label ?? name
@@ -57,6 +59,18 @@ export default function SuggestionMethodPanel({
 
   return (
     <section className="p-6 rounded-lg bg-white border border-gray-200">
+      {removing && (
+        <ConfirmDialog
+          title="Remove the LLM key?"
+          text="New LLM runs stop and the default method goes back to the trained model. The key cannot be shown again; to use LLM later you need to enter one."
+          action="Remove key"
+          onCancel={() => setRemoving(false)}
+          onConfirm={() => {
+            setRemoving(false)
+            void call('/ai-settings/llm-key', 'DELETE', undefined, 'LLM key removed.')
+          }}
+        />
+      )}
       <h2 className="text-lg font-semibold text-gray-900">Suggestion method</h2>
       <p className="mt-1 text-sm text-gray-600">
         The method new AI labeling runs use unless another is chosen for a run. Suggestions already made keep the method
@@ -131,7 +145,7 @@ export default function SuggestionMethodPanel({
             <button
               type="button"
               disabled={busy || readOnly}
-              onClick={() => void call('/ai-settings/llm-key', 'DELETE', undefined, 'LLM key removed.')}
+              onClick={() => setRemoving(true)}
               className={buttonClass('secondary')}
             >
               Remove key

@@ -7,6 +7,8 @@ import { requirePageUser } from '@/lib/server/page-user'
 import { withWorkspace } from '@/lib/workspace/db'
 import SendToAIClient from './SendToAIClient'
 
+export const metadata = { title: 'Send to AI' }
+
 export default async function SendToAIPage({
   params,
   searchParams

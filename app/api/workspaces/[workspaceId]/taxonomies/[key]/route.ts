@@ -80,22 +80,23 @@ export const PUT = workspaceRoute<'key'>(['admin'], async (req, { user: actor, p
 
       // Human labels and AI suggestions whose code is not in the new file would
       // silently point at nothing. Report them and require explicit confirmation.
-      const newCodes = parsedNodes.map(n => n.code)
-      const orphanFilter = {
-        taxonomyId: existingTaxonomy.id,
-        nodeCode: { notIn: [...newCodes, ...Object.values(UNKNOWN_NODE_CODES)] }
-      }
-      const [orphanedLabels, orphanedSuggestions] = await Promise.all([
-        db().sentenceAnnotation.count({ where: { ...orphanFilter, source: 'user' } }),
-        db().sentenceAISuggestion.count({ where: orphanFilter })
+      // Compared here, not with `notIn`: a large file exceeds PostgreSQL's
+      // limit of 65,535 query parameters.
+      const kept = new Set([...parsedNodes.map(n => n.code), ...Object.values(UNKNOWN_NODE_CODES)])
+      const inUse = { by: ['nodeCode' as const], _count: { _all: true as const } }
+      const [labelCodes, suggestionCodes] = await Promise.all([
+        db().sentenceAnnotation.groupBy({ ...inUse, where: { taxonomyId: existingTaxonomy.id, source: 'user' } }),
+        db().sentenceAISuggestion.groupBy({ ...inUse, where: { taxonomyId: existingTaxonomy.id } })
       ])
+      const missingLabels = labelCodes.filter(row => !kept.has(row.nodeCode))
+      const total = (rows: typeof missingLabels) => rows.reduce((sum, row) => sum + row._count._all, 0)
+      const orphanedLabels = total(missingLabels)
+      const orphanedSuggestions = total(suggestionCodes.filter(row => !kept.has(row.nodeCode)))
       if ((orphanedLabels > 0 || orphanedSuggestions > 0) && formData.get('confirmOrphans') !== 'true') {
-        const missingCodes = await db().sentenceAnnotation.findMany({
-          where: { ...orphanFilter, source: 'user' },
-          select: { nodeCode: true },
-          distinct: ['nodeCode'],
-          take: 20
-        })
+        const examples = missingLabels
+          .map(row => row.nodeCode)
+          .sort()
+          .slice(0, 20)
         return NextResponse.json(
           {
             ok: false,
@@ -104,7 +105,7 @@ export const PUT = workspaceRoute<'key'>(['admin'], async (req, { user: actor, p
             orphanedSuggestions,
             error:
               `The new file drops codes that ${orphanedLabels} human label(s) and ${orphanedSuggestions} AI suggestion(s) still use` +
-              (missingCodes.length ? ` (e.g. ${missingCodes.map(c => c.nodeCode).join(', ')})` : '') +
+              (examples.length ? ` (e.g. ${examples.join(', ')})` : '') +
               '. Those labels would point at codes that no longer exist.'
           },
           { status: 409 }

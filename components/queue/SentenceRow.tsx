@@ -92,7 +92,6 @@ interface SentenceRowProps {
   labelWidthClass?: string
   taxonomies?: Array<{ key: string }> // Ordered list of taxonomies to match color order
   sentenceIds?: string[] // List of sentence IDs in current view (for navigation)
-  currentIndex?: number // Current index in the list
 }
 
 export default function SentenceRow({
@@ -106,8 +105,7 @@ export default function SentenceRow({
   contentWidthClass = 'w-[40%]',
   labelWidthClass = 'w-[18%]',
   taxonomies = [],
-  sentenceIds = [],
-  currentIndex = 0
+  sentenceIds = []
 }: SentenceRowProps) {
   const router = useRouter()
   const workspaceId = useWorkspaceId() ?? ''
@@ -118,11 +116,11 @@ export default function SentenceRow({
       return
     }
 
-    // Store list and index in sessionStorage for navigation context
+    // Store the list in sessionStorage for navigation context
     // This avoids URL length limits (431 errors) and keeps URLs clean
     if (sentenceIds.length > 0) {
       const params = new URLSearchParams()
-      params.set('list', storeNavigationList(sentenceIds, currentIndex))
+      params.set('list', storeNavigationList(sentenceIds))
       router.push(workspaceHref(`/queue/${sentence.id}?${params.toString()}`))
     } else {
       router.push(workspaceHref(`/queue/${sentence.id}`))
@@ -247,7 +245,7 @@ export default function SentenceRow({
                 onClick={e => {
                   e.stopPropagation()
                   const params = new URLSearchParams({ comments: 'open' })
-                  if (sentenceIds.length) params.set('list', storeNavigationList(sentenceIds, currentIndex))
+                  if (sentenceIds.length) params.set('list', storeNavigationList(sentenceIds))
                   router.push(`${recordPath(workspaceId, sentence.id)}?${params}`)
                 }}
               >

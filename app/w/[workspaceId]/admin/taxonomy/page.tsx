@@ -6,6 +6,8 @@ import { listTaxonomiesWithStats } from '@/lib/server/taxonomies'
 import TaxonomyAdminClient, { type Taxonomy } from './TaxonomyAdminClient'
 import { logError } from '@/lib/logger'
 
+export const metadata = { title: 'Taxonomy' }
+
 export default async function TaxonomyAdminPage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params
   await requirePageUser(workspaceId, 'admin')

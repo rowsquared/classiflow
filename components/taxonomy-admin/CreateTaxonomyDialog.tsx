@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Modal from '@/components/Modal'
+import { useLLMOffered } from '@/components/WorkspaceProvider'
 import { csvDelimiter } from '@/lib/csv-import'
 import { readUpload } from '@/lib/upload'
 import { formatImportErrors, maxLevelOf, type RowError } from '@/lib/taxonomy-admin'
@@ -52,6 +53,7 @@ export default function CreateTaxonomyDialog({
   onClose: () => void
   onCreated: (message: string) => void
 }) {
+  const llmOffered = useLLMOffered()
   const [key, setKey] = useState('')
   const [description, setDescription] = useState('')
   const [aiSubject, setAiSubject] = useState('')
@@ -156,23 +158,25 @@ export default function CreateTaxonomyDialog({
             />
           </div>
 
-          <div>
-            <label htmlFor="taxonomy-ai-subject" className="block text-sm font-medium text-gray-700 mb-2">
-              What is classified (optional)
-            </label>
-            <input
-              id="taxonomy-ai-subject"
-              value={aiSubject}
-              onChange={e => setAiSubject(e.target.value)}
-              maxLength={300}
-              placeholder="the occupation of the person described"
-              aria-describedby="taxonomy-ai-subject-help"
-              className="w-full px-3 py-2 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-gray-900"
-            />
-            <p id="taxonomy-ai-subject-help" className="text-xs text-gray-600 mt-1">
-              Tells LLM suggestions what the records are classified by.
-            </p>
-          </div>
+          {llmOffered && (
+            <div>
+              <label htmlFor="taxonomy-ai-subject" className="block text-sm font-medium text-gray-700 mb-2">
+                What is classified (optional)
+              </label>
+              <input
+                id="taxonomy-ai-subject"
+                value={aiSubject}
+                onChange={e => setAiSubject(e.target.value)}
+                maxLength={300}
+                placeholder="the occupation of the person described"
+                aria-describedby="taxonomy-ai-subject-help"
+                className="w-full px-3 py-2 border border-gray-500 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-gray-900"
+              />
+              <p id="taxonomy-ai-subject-help" className="text-xs text-gray-600 mt-1">
+                Tells LLM suggestions what the records are classified by.
+              </p>
+            </div>
+          )}
 
           <div>
             <p className="block text-sm font-medium text-gray-700 mb-2">CSV File *</p>

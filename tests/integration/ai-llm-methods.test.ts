@@ -126,6 +126,22 @@ describe('LLM provider key', () => {
     expect(body.llm).toMatchObject({ key: null, defaultMethod: 'engine', available: false, reason: 'llm_key_missing' })
   })
 
+  it("replacing or removing a key leaves other workspaces' keys alone", async () => {
+    signInAs(admin)
+    await setKey({ provider: 'anthropic', key: KEY })
+    const other = await createWorkspace('Other')
+    selectWorkspace(ws.id)
+    await prisma.aIProviderKey.create({
+      data: { workspaceId: other.id, version: 1, provider: 'anthropic', credential: 'other-ciphertext', last4: '0000' }
+    })
+    await setKey({ provider: 'anthropic', key: `${KEY}-2nd1` })
+    await removeKey()
+    expect(await prisma.aIProviderKey.findFirstOrThrow({ where: { workspaceId: other.id } })).toMatchObject({
+      retiredAt: null,
+      credential: 'other-ciphertext'
+    })
+  })
+
   it("is invisible to another workspace's admins", async () => {
     signInAs(admin)
     await setKey({ provider: 'anthropic', key: KEY })

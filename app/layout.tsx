@@ -11,7 +11,7 @@ const inter = Inter({
 })
 
 export const metadata = {
-  title: 'classiflow – labeling tool',
+  title: { default: 'classiflow – labeling tool', template: '%s – classiflow' },
   description: 'complex classifications made easy',
   robots: { index: false, follow: false },
   icons: {

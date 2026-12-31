@@ -18,6 +18,9 @@ import { logError } from '@/lib/logger'
  *   comparedFrom/comparedTo=YYYY-MM-DD, text=false (pairs without record text).
  * statusColumns=true|false: the records export's annotation status columns
  *   (default: only when the workspace ever used double annotation).
+ * bom=true: starts the records CSV with a UTF-8 byte order mark, which Excel
+ * needs to show accents and other scripts (default off: some tools read it as
+ * part of the first column name).
  * aiMethod=true: the records export's {taxonomyKey}_aimethod columns (engine or llm; default off).
  *
  * Admins: every format. Supervisors: the double annotation formats (details,
@@ -52,6 +55,7 @@ export const GET = workspaceRoute(
       const statusColumnsParam = searchParams.get('statusColumns')
       const statusColumns = statusColumnsParam === null ? undefined : statusColumnsParam === 'true'
       const aiMethodColumns = searchParams.get('aiMethod') === 'true'
+      const byteOrderMark = searchParams.get('bom') === 'true'
       const day = (value: string | null, end: boolean) => {
         if (!value) return null
         const date = new Date(`${value}T${end ? '23:59:59.999' : '00:00:00.000'}Z`)
@@ -175,7 +179,8 @@ export const GET = workspaceRoute(
               : await exportStream(scope, filter, {
                   ...streamOpts,
                   statusColumns,
-                  aiMethodColumns
+                  aiMethodColumns,
+                  byteOrderMark
                 })
       const fileName = {
         records: 'export',

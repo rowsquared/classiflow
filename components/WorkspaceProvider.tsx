@@ -8,6 +8,8 @@ export type WorkspaceInfo = {
   role: 'admin' | 'supervisor' | 'labeller'
   authority: 'membership' | 'platform'
   archived: boolean
+  /** The deployment offers LLM suggestions (AI_LLM_METHODS); their options are hidden otherwise. */
+  llmOffered?: boolean
 }
 
 const WorkspaceContext = createContext<WorkspaceInfo | null>(null)
@@ -36,4 +38,9 @@ export function WorkspaceProvider({
 /** The current workspace, or the last accessible active workspace on global pages. */
 export function useWorkspaceInfo(): WorkspaceInfo | null {
   return useContext(WorkspaceContext)
+}
+
+/** Whether to show options that only concern LLM suggestions. */
+export function useLLMOffered(): boolean {
+  return useWorkspaceInfo()?.llmOffered ?? false
 }

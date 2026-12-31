@@ -39,6 +39,9 @@ The first production release. Everything below is new since the October
   an n8n webhook, with a retrying outbox.
 - The queue remembers its filters and view per account and workspace, and
   `/` returns to the last workspace used.
+- Shift+N and Shift+P open the next and previous record on the labeling screen.
+- The records export can be prepared for Excel, so accents and other scripts
+  display correctly.
 
 ### Changed
 
@@ -56,8 +59,22 @@ The first production release. Everything below is new since the October
   outbox retries definite transient refusals with backoff.
 - The queue validates date and level filters. Export errors appear on the page
   before a download starts.
+- Bulk skip, closing bulk label with unsubmitted selections, and removing an LLM
+  key ask first. An empty queue says why and offers to clear the filters.
+- Browser tabs name the page. Sign-in tells a disabled account or a server
+  problem apart from a wrong password.
+- Replaced AI credentials and LLM keys are erased when their last job ends.
 - The container uses separate liveness and database-readiness endpoints and
   runs the server as a least-privilege database role.
+
+### Fixed
+
+- Previous/next no longer stops working after some hundred records in one
+  session.
+- Taxonomies with more than about 32,000 codes can be replaced from a file.
+- Replacing or removing an LLM key is limited to its workspace also where the
+  database role bypasses row security.
+- LLM options are hidden, and `AI_LLM_METHODS` reaches the Compose container.
 
 ### Security and dependencies
 

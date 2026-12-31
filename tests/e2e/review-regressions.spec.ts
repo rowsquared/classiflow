@@ -161,6 +161,31 @@ test('single flag and skip failures stay visible, modified shortcuts are ignored
   await expect(page).toHaveURL(new RegExp(`/w/${workspaceId}/queue$`))
 })
 
+test('previous and next work from the keyboard, and a queue without results offers to clear the filters', async ({
+  page
+}) => {
+  await taxonomy(page, 'A')
+  await records(page, 3)
+  await page.goto(view('/queue?sort=createdAt&order=asc'))
+  await expect(page).toHaveTitle('Queue – classiflow')
+  await page.locator('tbody tr').first().click()
+  await expect(page.getByText('Record 1 of 3')).toBeVisible()
+  await expect(page).toHaveTitle('Labeling – classiflow')
+  await page.keyboard.press('Shift+N')
+  await expect(page.getByText('Record 2 of 3')).toBeVisible()
+  await page.keyboard.press('Shift+N')
+  await expect(page.getByText('Record 3 of 3')).toBeVisible()
+  await page.keyboard.press('Shift+P')
+  await expect(page.getByText('Record 2 of 3')).toBeVisible()
+  expect(
+    await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('sentence-list-')).length)
+  ).toBe(1)
+
+  await page.goto(view('/queue?q=nothing-matches-this'))
+  await page.getByRole('button', { name: 'Clear search and filters' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(3)
+})
+
 test('bulk failures retain the selection, nested comment dialogs trap focus, and skips commit together', async ({
   page
 }) => {
@@ -186,7 +211,14 @@ test('bulk failures retain the selection, nested comment dialogs trap focus, and
   )
   await panel.getByRole('button', { name: 'Flag', exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Flag', exact: true })).toHaveAttribute('aria-pressed', 'false')
-  await panel.getByRole('button', { name: 'Skip', exact: true }).click()
+  const skip = async () => {
+    await panel.getByRole('button', { name: 'Skip', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: 'Skip the selected records?' })
+      .getByRole('button', { name: 'Skip records' })
+      .click()
+  }
+  await skip()
   await expect(panel.getByRole('alert')).toContainText('Save refused')
   expect(
     (await (await page.request.get(api('/sentences'))).json()).sentences.every(
@@ -194,7 +226,7 @@ test('bulk failures retain the selection, nested comment dialogs trap focus, and
     )
   ).toBe(true)
   await page.unrouteAll({ behavior: 'wait' })
-  await panel.getByRole('button', { name: 'Skip', exact: true }).click()
+  await skip()
   await expect(panel).toHaveCount(0)
   expect(
     (await (await page.request.get(api('/sentences'))).json()).sentences.every(

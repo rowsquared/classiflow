@@ -280,6 +280,10 @@ const completedWith =
   (suggestions: unknown, errors: unknown[] = []): StatusReply =>
   job => ({ body: { status: 'completed', progress: 1, result: { batchId: job.body.batchId, suggestions, errors } } })
 
+/** Which connection versions, oldest first, still hold a credential. */
+const storedCredentials = async () =>
+  (await prisma.aIConnectionVersion.findMany({ orderBy: { version: 'asc' } })).map(v => v.credential !== null)
+
 const storedSuggestions = async () =>
   (await prisma.sentenceAISuggestion.findMany({ orderBy: [{ sentenceId: 'asc' }, { level: 'asc' }] })).map(s => [
     s.sentenceId,
@@ -1010,6 +1014,27 @@ describe('workspace connections', () => {
     expect((await settle(job.id)).status).toBe('completed')
     expect(next.version).toBe(connection.version + 1)
     expect(authHeaders.every(h => h === 'Bearer stub-key')).toBe(true)
+    // The retired credential is erased once its last job has ended.
+    await expect.poll(storedCredentials).toEqual([false, true])
+  })
+
+  it('erases a retired credential after its last job is cancelled, never the active one', async () => {
+    const [a, b] = await createSentences(2)
+    statusReply = () => ({ body: { status: 'running' } })
+    const running = await labelingJob([a.id])
+    await run()
+    await settle(running.id, () => started.length === 1)
+    const queued = await labelingJob([b.id])
+    await createAIConnection({ baseUrl: stubUrl, credential: 'rotated-key' })
+    signInAs(admin)
+
+    const cancel = (jobId: string) =>
+      cancelRoute.POST(request('/x', { method: 'POST', body: { type: 'labeling' } }), params({ jobId }))
+    expect((await cancel(running.id)).status).toBe(200)
+    await expect.poll(() => cancels).toEqual(['/label/ext-1/cancel'])
+    expect(await storedCredentials()).toEqual([true, true]) // the queued job still needs it
+    expect((await cancel(queued.id)).status).toBe(200)
+    await expect.poll(storedCredentials).toEqual([false, true])
   })
 
   it('cancels queued and running jobs when the workspace is archived, and asks Taxomind to cancel', async () => {

@@ -13,6 +13,8 @@ import { redirect } from 'next/navigation'
 import { queueParsers } from '@/lib/queue-url'
 import { queuePreferenceCookie, rememberedQueueSearch } from '@/lib/queue-preferences'
 
+export const metadata = { title: 'Queue' }
+
 export default async function QueuePage({
   params,
   searchParams

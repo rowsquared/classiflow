@@ -6,6 +6,7 @@ import TaxonomyBrowser, { type SelectedLabel } from '../TaxonomyBrowser'
 import { useActiveTaxonomies } from '@/components/labeling/data'
 import ResizablePanel from '../ResizablePanel'
 import Modal, { useDialog } from '../Modal'
+import ConfirmDialog from '../ConfirmDialog'
 import { useWorkspacePaths } from '@/lib/workspace/urls'
 import { fetchJson } from '@/lib/query/fetch'
 import { queryKeys } from '@/lib/query/keys'
@@ -61,8 +62,12 @@ export default function BulkLabelPanel({ sentenceIds, onClose, onSuccess, onComp
       })
   })
   const submitting = mutation.isPending
+  const [confirming, setConfirming] = useState<'skip' | 'close' | null>(null)
+  const hasUnsavedLabels = Object.entries(drafts).some(([key, labels]) => labels.length > 0 && !completed.has(key))
   const close = () => {
-    if (!submitting) onClose()
+    if (submitting) return
+    if (hasUnsavedLabels) setConfirming('close')
+    else onClose()
   }
   const dialog = useDialog(close, 'Bulk label')
 
@@ -243,7 +248,11 @@ export default function BulkLabelPanel({ sentenceIds, onClose, onSuccess, onComp
                   <CircleHelp className="w-4 h-4" aria-hidden="true" />
                   Unknown
                 </button>
-                <button onClick={handleSkip} disabled={submitting} className={buttonClass('secondary')}>
+                <button
+                  onClick={() => setConfirming('skip')}
+                  disabled={submitting}
+                  className={buttonClass('secondary')}
+                >
                   <ChevronsRight className="w-4 h-4" aria-hidden="true" />
                   Skip
                 </button>
@@ -260,6 +269,23 @@ export default function BulkLabelPanel({ sentenceIds, onClose, onSuccess, onComp
           )}
         </ResizablePanel>
       </div>
+      {confirming && (
+        <ConfirmDialog
+          title={confirming === 'skip' ? 'Skip the selected records?' : 'Close bulk label?'}
+          text={
+            confirming === 'skip'
+              ? `This marks ${sentenceIds.length.toLocaleString()} ${sentenceIds.length === 1 ? 'record' : 'records'} as skipped, also those that are already labeled.`
+              : 'The labels you selected have not been submitted.'
+          }
+          action={confirming === 'skip' ? 'Skip records' : 'Discard selections'}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            setConfirming(null)
+            if (confirming === 'skip') void handleSkip()
+            else onClose()
+          }}
+        />
+      )}
       {showCommentDialog && (
         <Modal
           label="Add comment"

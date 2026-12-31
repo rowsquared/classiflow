@@ -14,8 +14,10 @@ for rowsquared/taxomind#1. Archive this file once the work has landed.
   at level N" appears when the deepest suggested label is not a leaf.
 - The AI jobs history shows the method and model next to the job type, not
   in a column of its own.
-- Retired provider keys, like connection credentials, are erased at the next
-  settings change, not when their last job finishes.
+- Retired provider keys, like connection credentials, are erased when their
+  last job ends.
+- With the flag off, the queue filter, export option and taxonomy field that
+  only concern LLM suggestions are hidden.
 
 ## What changed in Taxomind
 

@@ -41,7 +41,8 @@ export default function AIJobStatusBadge() {
   const isAdmin = workspace?.role === 'admin'
   const workspaceId = workspace?.id ?? ''
 
-  // Active and recently finished jobs, every 3 s while the tab is visible
+  // Active and recently finished jobs, every 3 s while one is running and
+  // every 15 s otherwise, while the tab is visible
   // (refetchInterval pauses in hidden tabs; returning to the tab refetches).
   const { data } = useQuery({
     queryKey: queryKeys.aiJobsActive(workspaceId),
@@ -49,7 +50,7 @@ export default function AIJobStatusBadge() {
       fetchJson<{ ok: boolean; jobs: AIJob[]; moreActive: boolean }>(workspaceApi('/ai-jobs/active'), { signal }),
     enabled: isAdmin,
     staleTime: 0,
-    refetchInterval: 3000
+    refetchInterval: query => (query.state.data?.jobs.some(isActiveJob) ? 3000 : 15_000)
   })
   const jobs = data?.jobs ?? []
 
@@ -70,6 +71,7 @@ export default function AIJobStatusBadge() {
   if (jobs.length === 0) return null
 
   const activeCount = jobs.filter(isActiveJob).length
+  const anyFailed = jobs.some(job => job.status === 'failed')
   // Active jobs first, then the most recent.
   const sortedJobs = [...jobs].sort((a, b) => {
     const aActive = isActiveJob(a) ? 0 : 1
@@ -109,7 +111,7 @@ export default function AIJobStatusBadge() {
       case 'taxonomy_sync':
         return 'Taxonomy sync'
       default:
-        return 'AI Job'
+        return 'AI job'
     }
   }
 
@@ -142,6 +144,8 @@ export default function AIJobStatusBadge() {
       >
         {activeCount > 0 ? (
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+        ) : anyFailed ? (
+          <XCircle className="w-4 h-4 text-red-600" aria-label="With failures:" />
         ) : (
           <CheckCircle2 className="w-4 h-4 text-green-500" aria-hidden="true" />
         )}
@@ -156,7 +160,7 @@ export default function AIJobStatusBadge() {
         <div className="absolute right-0 top-full mt-2 w-96 bg-white rounded-lg shadow-lg border border-gray-200 z-50 max-h-96 overflow-y-auto">
           <div className="p-4 border-b border-gray-200">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">{activeCount > 0 ? 'Active AI Jobs' : 'Recent AI Jobs'}</h3>
+              <h3 className="font-semibold text-gray-900">{activeCount > 0 ? 'Active AI jobs' : 'Recent AI jobs'}</h3>
               <Link
                 href={href('/admin/ai-jobs')}
                 className="text-sm text-indigo-600 hover:text-indigo-700"
@@ -202,7 +206,7 @@ export default function AIJobStatusBadge() {
                             )
                           ) : (
                             <>
-                              {job.processedSentences || 0} / {job.totalSentences || 0} sentences
+                              {job.processedSentences || 0} / {job.totalSentences || 0} records
                               {(job.failedSentences || 0) > 0 && (
                                 <span className="text-red-700 ml-1">({job.failedSentences} failed)</span>
                               )}

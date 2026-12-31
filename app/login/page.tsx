@@ -7,6 +7,8 @@ function safeNext(value: string | string[] | undefined): string {
   return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/'
 }
 
+export const metadata = { title: 'Sign in' }
+
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const { next } = await searchParams
   return <LoginClient mailEnabled={mailEnabled()} next={safeNext(next)} />

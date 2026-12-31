@@ -23,8 +23,11 @@ type Scope = { workspaceId: string; tx: WorkspaceDb; afterCommit: Array<() => vo
 
 const scope = new AsyncLocalStorage<Scope>()
 
-/** Models whose rows belong to one workspace (they carry workspaceId). */
-const WORKSPACE_MODELS = new Set([
+/**
+ * Models whose rows belong to one workspace (they carry workspaceId). A unit
+ * test compares this with the schema; control-plane tables stay out.
+ */
+export const WORKSPACE_MODELS = new Set([
   'Taxonomy',
   'TaxonomySetting',
   'TaxonomyNode',
@@ -40,6 +43,7 @@ const WORKSPACE_MODELS = new Set([
   'AILearningJobInput',
   'AITaxonomySyncJob',
   'AIConnectionVersion',
+  'AIProviderKey',
   'Comment',
   'LabelingActivity',
   'DoubleRound',

@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { parseAsStringLiteral, useQueryState } from 'nuqs'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchJson } from '@/lib/query/fetch'
+import { fetchJson, HttpError } from '@/lib/query/fetch'
 import PageHeader from '@/components/PageHeader'
-import Modal from '@/components/Modal'
 import TaxonomyBrowser from '@/components/TaxonomyBrowser'
 import { ToastContainer, type Toast } from '@/components/Toast'
 import { useWorkspacePaths } from '@/lib/workspace/urls'
@@ -19,6 +18,7 @@ import {
   withUnknownAt,
   type SelectedLabel
 } from '@/lib/labeling'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import { readNavigationList, storeNavigationList } from '@/lib/labeling-navigation'
 import { useUnsavedChanges } from '@/lib/unsaved-changes'
 import { SaveOperation } from '@/lib/save-operation'
@@ -33,13 +33,17 @@ import DoublePanel, {
   type DoubleCommand,
   type ReviewState
 } from './DoublePanel'
-import { badgeClass, buttonClass, dialogPanelClass } from '@/components/ui/styles'
+import { badgeClass, buttonClass } from '@/components/ui/styles'
 import { OUTCOME_LABELS } from '@/lib/double-annotation'
 
 // Tab colours per taxonomy index (match TaxonomyBrowser's chips).
 const TAB_COLORS = ['text-teal-600', 'text-[#3A67BB]', 'text-[#A14A76]', 'text-rose-600', 'text-orange-600']
 
 type AnnotationResponse = { status?: string; completedTaxonomies?: string[]; allCompleted?: boolean; error?: string }
+/** Why the server refused a change (4xx); after any other failure, trying again may help. */
+function refusal(error: unknown) {
+  return error instanceof HttpError && error.status < 500 ? error.message : 'Please try again.'
+}
 
 /**
  * Labelling one record. Mounted with `key={sentenceId}` by the page, so every
@@ -269,7 +273,7 @@ export default function LabelingScreen({ sentenceId, listKey }: { sentenceId: st
       goToQueue()
       return
     }
-    const params = new URLSearchParams({ list: storeNavigationList(sentenceIds, targetIndex) })
+    const params = new URLSearchParams({ list: storeNavigationList(sentenceIds) })
     router.push(href(`/queue/${targetId}?${params}`))
   }
 
@@ -291,8 +295,8 @@ export default function LabelingScreen({ sentenceId, listKey }: { sentenceId: st
       await annotationMutation.mutateAsync({ status: 'pending', annotations: [], flagged })
       updateRecord({ flagged: flagged || Boolean(sentence.participantFlagged), recordFlagged: flagged })
       invalidateQueue()
-    } catch {
-      showError('Failed to update flag. Please try again.')
+    } catch (error) {
+      showError(`Failed to update flag. ${refusal(error)}`)
     }
   }
 
@@ -303,8 +307,8 @@ export default function LabelingScreen({ sentenceId, listKey }: { sentenceId: st
       updateRecord({ status: 'skipped' })
       invalidateQueue()
       moveNext()
-    } catch {
-      showError('Failed to skip record. Please try again.')
+    } catch (error) {
+      showError(`Failed to skip record. ${refusal(error)}`)
     }
   }
 
@@ -449,6 +453,12 @@ export default function LabelingScreen({ sentenceId, listKey }: { sentenceId: st
             })
           }
           break
+        case 'n':
+          if (e.shiftKey && currentIndex >= 0) handleNext()
+          break
+        case 'p':
+          if (e.shiftKey) handlePrevious()
+          break
         case 'enter':
           if (canSubmit) void handleSubmit()
           break
@@ -522,26 +532,16 @@ export default function LabelingScreen({ sentenceId, listKey }: { sentenceId: st
     <>
       <ToastContainer toasts={toasts} onClose={removeToast} />
       {confirmation && (
-        <Modal label={confirmation.title} onClose={() => setConfirmation(null)}>
-          <div className={`${dialogPanelClass} max-w-md space-y-4 p-6`}>
-            <h2 className="text-lg font-semibold">{confirmation.title}</h2>
-            <p className="text-sm text-gray-700">{confirmation.text}</p>
-            <div className="flex justify-end gap-2">
-              <button className={buttonClass('secondary')} onClick={() => setConfirmation(null)}>
-                Cancel
-              </button>
-              <button
-                className={buttonClass('primary')}
-                onClick={() => {
-                  setConfirmation(null)
-                  confirmation.run()
-                }}
-              >
-                {confirmation.action}
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <ConfirmDialog
+          title={confirmation.title}
+          text={confirmation.text}
+          action={confirmation.action}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            setConfirmation(null)
+            confirmation.run()
+          }}
+        />
       )}
       <PageHeader title="Labeling" actions={backButton} />
       <div className="flex h-[calc(100dvh-66px)] flex-col overflow-y-auto bg-gray-50 lg:flex-row lg:overflow-hidden">

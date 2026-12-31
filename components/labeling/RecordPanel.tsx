@@ -150,8 +150,9 @@ export default function RecordPanel({
               disabled={disabled || currentIndex === 0}
               onClick={onPrevious}
               className="p-2 text-gray-600 hover:text-[#008080] hover:bg-[#e6fbf8] rounded-lg transition-colors"
-              title="Previous record"
+              title="Previous record (Shift+P)"
               aria-label="Previous record"
+              aria-keyshortcuts="Shift+P"
             >
               <ChevronLeft className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -159,8 +160,9 @@ export default function RecordPanel({
               disabled={disabled}
               onClick={onNext}
               className="p-2 text-gray-600 hover:text-[#008080] hover:bg-[#e6fbf8] rounded-lg transition-colors"
-              title="Next record"
+              title="Next record (Shift+N)"
               aria-label="Next record"
+              aria-keyshortcuts="Shift+N"
             >
               <ChevronRight className="w-5 h-5" aria-hidden="true" />
             </button>

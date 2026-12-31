@@ -46,7 +46,8 @@ import {
 import { parseLabelingResults, type LearningRequest, type TaxomindResource } from './contracts/taxomind'
 import { AI_REQUEST_TIMEOUT_POST_MS, TaxomindRequestError, type TaxomindClient } from './ai-labeling'
 import { creditLearningBatch, lockLearningTaxonomy, settleLearningRun } from '@/lib/server/ai-learning'
-import { connectionClient, ensureEnvEndpoint } from './ai-connections'
+import { connectionClient, ensureEnvEndpoint, eraseUnusedRetiredCredentials } from './ai-connections'
+import { eraseUnusedRetiredProviderKeys } from './ai-provider-keys'
 import { deploymentKeyring } from './ai-credentials'
 import { buildFieldMap } from './ai-utils'
 import { logger } from '@/lib/logger'
@@ -324,10 +325,41 @@ function installShutdownHandler(aiConfigured: boolean, stopTelemetry?: () => Pro
 }
 
 /**
- * Cancels a job on the AI service, best effort, with the job's own
- * connection. `requestId` is the cancelling request's.
+ * Erases retired connection credentials and LLM keys that no queued or running
+ * job of the workspace uses any more. Best effort: the next finished job or
+ * settings change tries again.
  */
-export async function cancelExternalJob(
+async function eraseUnusedSecrets(workspaceId: string): Promise<void> {
+  try {
+    await withWorkspace(workspaceId, async () => {
+      await eraseUnusedRetiredCredentials()
+      await eraseUnusedRetiredProviderKeys()
+    })
+  } catch (error) {
+    logger.warn({ workspaceId, err: error }, 'Could not erase retired AI credentials')
+  }
+}
+
+export type CancelledJob = { kind: JobKind; externalJobId: string | null; connectionVersionId: string }
+
+/**
+ * After cancelled jobs are committed: asks the AI service to cancel those it
+ * already has (best effort, each through its own connection), then erases the
+ * retired credentials nothing needs any more. `requestId` is the cancelling
+ * request's.
+ */
+export async function finishCancelledJobs(workspaceId: string, jobs: CancelledJob[], requestId?: string | null) {
+  await Promise.all(
+    jobs.map(job =>
+      job.externalJobId
+        ? cancelExternalJob(workspaceId, job.kind, job.externalJobId, job.connectionVersionId, requestId)
+        : undefined
+    )
+  )
+  await eraseUnusedSecrets(workspaceId)
+}
+
+async function cancelExternalJob(
   workspaceId: string,
   kind: JobKind,
   externalJobId: string,
@@ -557,6 +589,7 @@ function runMonitor(jobId: string, kind: JobKind, workspaceId: string) {
         await releaseLease(workspaceId, jobId, kind).catch(() => {
           /* expires on its own */
         })
+        await eraseUnusedSecrets(workspaceId)
       }
       monitors.delete(jobId)
       if (leased && !shuttingDown()) scheduleAIJobs()

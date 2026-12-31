@@ -6,6 +6,8 @@ import { withWorkspace } from '@/lib/workspace/db'
 import AISettingsClient, { type AISettings } from './AISettingsClient'
 import { logError } from '@/lib/logger'
 
+export const metadata = { title: 'AI settings' }
+
 export default async function AISettingsPage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params
   const user = await requirePageUser(workspaceId, 'admin')

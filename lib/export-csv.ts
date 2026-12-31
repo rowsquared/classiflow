@@ -310,6 +310,8 @@ export async function exportStream(
     statusColumns?: boolean
     /** <key>_aimethod columns; off by default. */
     aiMethodColumns?: boolean
+    /** Starts the file with a UTF-8 byte order mark (Excel); off by default. */
+    byteOrderMark?: boolean
     onDone?: (records: number) => Promise<void> | void
   }
 ): Promise<ReadableStream<Uint8Array>> {
@@ -321,15 +323,12 @@ export async function exportStream(
 
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(
-        encoder.encode(
-          csvLine(
-            plan.columns,
-            plan.columns.map(c => c.header),
-            { neutralizeFormulas: false }
-          )
-        )
+      const header = csvLine(
+        plan.columns,
+        plan.columns.map(c => c.header),
+        { neutralizeFormulas: false }
       )
+      controller.enqueue(encoder.encode((opts.byteOrderMark ? '\uFEFF' : '') + header))
     },
     async pull(controller) {
       try {
