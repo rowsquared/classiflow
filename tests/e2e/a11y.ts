@@ -20,6 +20,16 @@ type Options = {
 const KNOWN: Record<string, Options> = {}
 
 export async function expectAccessible(page: Page, name: string, options: Options = {}) {
+  // Judge the settled page: text that is still fading in or out (the sidebar
+  // after a resize) has a contrast nobody reads. Endless spinners do not count.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+        .map(animation => animation.finished)
+    ).then(() => undefined)
+  )
   const known = KNOWN[name] ?? {}
   let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
   for (const selector of [...(known.exclude ?? []), ...(options.exclude ?? [])]) builder = builder.exclude(selector)
