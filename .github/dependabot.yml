@@ -29,6 +29,19 @@ updates:
         versions: [">=8.0.0-0"]
       - dependency-name: "@prisma/adapter-pg"
         versions: [">=8.0.0-0"]
+      # OpenTelemetry 3 and API 1.10 only together, as a deliberate upgrade:
+      # the 2.x SDK refuses the newer API (ERESOLVE).
+      - dependency-name: "@opentelemetry/api"
+        versions: [">=1.10.0"]
+      - dependency-name: "@opentelemetry/*"
+        update-types: [version-update:semver-major]
+      # TypeScript 7 already runs `npm run typecheck` (typescript-native); the
+      # build stays on 6 until eslint-config-next accepts 7.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # Types follow the Node version in .nvmrc.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directory: /
