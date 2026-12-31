@@ -58,6 +58,8 @@ test('queue opens discussion, counts refresh, drafts survive collapse, and Back/
   await comment.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(comment).toHaveCount(0)
   await discussion.getByRole('button', { name: 'Close comments' }).click()
+  // The close adds its history entry a moment later; Back must not overtake it.
+  await expect(page).not.toHaveURL(/comments=open/)
   await page.goBack()
   await expect(discussion).toBeVisible()
   await page.goForward()
