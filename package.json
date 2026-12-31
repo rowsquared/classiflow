@@ -29,8 +29,8 @@
     "npm": ">=11"
   },
   "dependencies": {
-    "@opentelemetry/api": "1.9.1",
-    "@opentelemetry/exporter-trace-otlp-http": "0.223.3",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
     "@opentelemetry/resources": "2.12.2",
     "@opentelemetry/sdk-trace-node": "2.12.2",
     "@prisma/adapter-pg": "7.10.1",
